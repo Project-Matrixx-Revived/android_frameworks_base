@@ -880,6 +880,13 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
                         addIfShouldShowAction(tempActions, new ScreenshotAction());
                     }
                     break;
+                case ONTHEGO:
+                    UiModeManager otgUiModeManager =
+                            (UiModeManager) mContext.getSystemService(Context.UI_MODE_SERVICE);
+                    if (otgUiModeManager.getCurrentModeType() != Configuration.UI_MODE_TYPE_TELEVISION) {
+                        addIfShouldShowAction(tempActions, new OnTheGoAction());
+                    }
+                    break;
                 case LOGOUT:
                     if (mLogoutInteractor.isLogoutEnabled().getValue()) {
                         addIfShouldShowAction(tempActions, new LogoutAction());
@@ -1647,6 +1654,32 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
                 return true;
             }
         };
+    }
+
+    class OnTheGoAction extends SinglePressAction {
+        OnTheGoAction() {
+            super(com.android.systemui.res.R.drawable.ic_lock_onthego,
+                    com.android.systemui.res.R.string.global_action_onthego);
+        }
+
+        @Override
+        public void onPress() {
+            Intent onTheGoIntent = new Intent();
+            onTheGoIntent.setComponent(new ComponentName("com.android.systemui",
+                    "com.android.systemui.crdroid.onthego.OnTheGoService"));
+            onTheGoIntent.setAction("start");
+            mContext.startService(onTheGoIntent);
+        }
+
+        @Override
+        public boolean showDuringKeyguard() {
+            return true;
+        }
+
+        @Override
+        public boolean showBeforeProvisioning() {
+            return false;
+        }
     }
 
     @VisibleForTesting
