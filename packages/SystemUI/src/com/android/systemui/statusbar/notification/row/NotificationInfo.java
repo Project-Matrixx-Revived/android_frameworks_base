@@ -49,6 +49,7 @@ import android.metrics.LogMaker;
 import android.os.Handler;
 import android.os.RemoteException;
 import android.os.UserHandle;
+import android.provider.Settings;
 import android.service.notification.NotificationAssistantService;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
@@ -60,6 +61,9 @@ import android.transition.Fade;
 import android.transition.TransitionManager;
 import android.transition.TransitionSet;
 import android.util.AttributeSet;
+import android.app.ActivityManager;
+import android.app.KeyguardManager;
+import com.android.systemui.statusbar.phone.SystemUIDialog;
 import android.util.Log;
 import android.util.Slog;
 import android.view.View;
@@ -327,6 +331,45 @@ public class NotificationInfo extends LinearLayout implements NotificationGuts.G
             final View settingsButton = findViewById(R.id.info);
             settingsButton.setOnClickListener(getSettingsOnClickListener());
             settingsButton.setVisibility(settingsButton.hasOnClickListeners() ? VISIBLE : GONE);
+
+            bindKillButton();
+        }
+    }
+
+    private void bindKillButton() {
+        final View killButton = findViewById(R.id.force_stop);
+        if (killButton == null) return;
+        boolean killButtonEnabled = Settings.System.getIntForUser(
+                mContext.getContentResolver(),
+                Settings.System.NOTIFICATION_GUTS_KILL_APP_BUTTON, 0,
+                UserHandle.USER_CURRENT) != 0;
+        killButton.setOnClickListener(v -> {
+            if (isKeyguardLocked()) {
+                return;
+            }
+            final SystemUIDialog killDialog = new SystemUIDialog(mContext);
+            killDialog.setTitle(mContext.getText(R.string.force_stop_dlg_title));
+            killDialog.setMessage(mContext.getText(R.string.force_stop_dlg_text));
+            killDialog.setPositiveButton(android.R.string.ok, (dialog, which) -> {
+                final int userId = mSbn != null
+                        ? mSbn.getUser().getIdentifier() : UserHandle.myUserId();
+                try {
+                    ActivityManager.getService().forceStopPackage(mPackageName, userId);
+                } catch (Exception re) {
+                    Log.w(TAG, "Force stop failed for " + mPackageName, re);
+                } finally {
+                    closeGutsIfOpen();
+                }
+            });
+            killDialog.setNegativeButton(android.R.string.cancel, null);
+            killDialog.show();
+        });
+        killButton.setVisibility(killButtonEnabled && isForceStopAllowed() ? VISIBLE : GONE);
+    }
+
+    private void closeGutsIfOpen() {
+        if (mGutsContainer != null) {
+            mGutsContainer.closeControls(this, true);
         }
     }
 
@@ -523,6 +566,28 @@ public class NotificationInfo extends LinearLayout implements NotificationGuts.G
         } else {
             groupNameView.setVisibility(GONE);
         }
+    }
+
+    private boolean isForceStopAllowed() {
+        if (TextUtils.isEmpty(mPackageName)) return false;
+
+        if ("android".equals(mPackageName)) return false;
+        if ("com.android.systemui".equals(mPackageName)) return false;
+
+        try {
+            ApplicationInfo ai = mPm.getApplicationInfo(mPackageName, 0);
+            final boolean isSystem = (ai.flags & ApplicationInfo.FLAG_SYSTEM) != 0;
+            if (isSystem) return false;
+        } catch (PackageManager.NameNotFoundException ignored) {
+            return false;
+        }
+
+        return true;
+    }
+
+    private boolean isKeyguardLocked() {
+        KeyguardManager km = mContext.getSystemService(KeyguardManager.class);
+        return km != null && km.isKeyguardLocked();
     }
 
     private void saveImportance() {
