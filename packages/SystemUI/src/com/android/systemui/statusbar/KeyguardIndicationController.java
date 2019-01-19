@@ -65,6 +65,7 @@ import android.content.pm.UserInfo;
 import android.content.res.ColorStateList;
 import android.content.res.Resources;
 import android.graphics.Color;
+import android.graphics.drawable.Drawable;
 import android.hardware.biometrics.BiometricSourceType;
 import android.os.BatteryManager;
 import android.os.Handler;
@@ -73,8 +74,10 @@ import android.os.Message;
 import android.os.RemoteException;
 import android.os.UserHandle;
 import android.os.UserManager;
+import android.text.SpannableStringBuilder;
 import android.text.TextUtils;
 import android.text.format.Formatter;
+import android.text.style.ImageSpan;
 import android.util.Pair;
 import android.view.View;
 import android.view.ViewGroup;
@@ -1232,7 +1235,7 @@ public class KeyguardIndicationController {
             boolean useMisalignmentColor = false;
             mLockScreenIndicationView.setVisibility(View.GONE);
             mTopIndicationView.setVisibility(VISIBLE);
-            CharSequence newIndication;
+            CharSequence newIndication = "";
             if (!TextUtils.isEmpty(mBiometricMessage)) {
                 newIndication = mBiometricMessage; // note: doesn't show mBiometricMessageFollowUp
             } else if (!TextUtils.isEmpty(mTransientIndication)) {
@@ -1251,8 +1254,38 @@ public class KeyguardIndicationController {
             } else if (mPowerPluggedIn || mEnableBatteryDefender) {
                 newIndication = computePowerIndication();
             } else {
-                newIndication = NumberFormat.getPercentInstance()
-                        .format(mBatteryLevel / 100f);
+                String batteryLevel = NumberFormat.getPercentInstance().format(mBatteryLevel / 100f);
+                String batteryTemp = com.android.internal.util.matrixx.ThemeUtils.batteryTemperature(mContext, false);
+                String cpuTemp = com.android.internal.util.matrixx.ThemeUtils.getCPUTemp(mContext);
+                Drawable batteryIcon = boundIcon(R.drawable.ic_ambient_battery);
+                Drawable cpuIcon = boundIcon(R.drawable.ic_ambient_cpu);
+                Drawable tempIcon = boundIcon(R.drawable.ic_ambient_temperature);
+                boolean icons = ambientShowSettingsIcon();
+                SpannableStringBuilder b = new SpannableStringBuilder();
+                switch (getAmbientShowSettings()) {
+                    case 0: // Hidden
+                        newIndication = "";
+                        break;
+                    case 2: // Battery level & battery temperature
+                        appendIcons(b, batteryLevel, batteryIcon, icons);
+                        b.append(" | ");
+                        appendIcons(b, batteryTemp, tempIcon, icons);
+                        newIndication = b;
+                        break;
+                    case 3: // Battery level, battery temperature & CPU temperature
+                        appendIcons(b, batteryLevel, batteryIcon, icons);
+                        b.append(" | ");
+                        appendIcons(b, batteryTemp, tempIcon, icons);
+                        b.append(" | ");
+                        appendIcons(b, cpuTemp, cpuIcon, icons);
+                        newIndication = b;
+                        break;
+                    case 1: // Battery level
+                    default:
+                        appendIcons(b, batteryLevel, batteryIcon, icons);
+                        newIndication = b;
+                        break;
+                }
             }
 
             if (!TextUtils.equals(mTopIndicationView.getText(), newIndication)) {
@@ -1281,6 +1314,31 @@ public class KeyguardIndicationController {
         mTopIndicationView.setText(null);
         mLockScreenIndicationView.setVisibility(View.VISIBLE);
         updateLockScreenIndications(animate, getCurrentUser());
+    }
+
+    private int getAmbientShowSettings() {
+        return Settings.System.getIntForUser(mContext.getContentResolver(),
+                Settings.System.AMBIENT_SHOW_SETTINGS, 0, UserHandle.USER_CURRENT);
+    }
+
+    private boolean ambientShowSettingsIcon() {
+        return Settings.System.getIntForUser(mContext.getContentResolver(),
+                Settings.System.AMBIENT_SHOW_SETTINGS_ICONS, 0, UserHandle.USER_CURRENT) != 0;
+    }
+
+    private Drawable boundIcon(int resId) {
+        Drawable d = mContext.getDrawable(resId);
+        if (d != null) d.setBounds(0, 0, d.getIntrinsicWidth(), d.getIntrinsicHeight());
+        return d;
+    }
+
+    private void appendIcons(SpannableStringBuilder b, String text, Drawable icon, boolean show) {
+        if (show && icon != null) {
+            b.append(" ");
+            b.setSpan(new ImageSpan(icon), b.length() - 1, b.length(),
+                    SpannableStringBuilder.SPAN_INCLUSIVE_EXCLUSIVE);
+        }
+        b.append(text);
     }
 
     /**
