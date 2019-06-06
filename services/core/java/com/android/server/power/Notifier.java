@@ -183,10 +183,6 @@ public class Notifier {
     // True if the device should suspend when the screen is off due to proximity.
     private final boolean mSuspendWhenScreenOffDueToProximityConfig;
 
-    // True if the device should show the wireless charging animation when the device
-    // begins charging wirelessly
-    private final boolean mShowWirelessChargingAnimationConfig;
-
     // True if Notifier will inform the Input Stack about display interactivity changes caused by
     // wakefulness. If False, the Input Stack should be notified about display interactivity changes
     // from elsewhere.
@@ -377,8 +373,6 @@ public class Notifier {
 
         mSuspendWhenScreenOffDueToProximityConfig = context.getResources().getBoolean(
                 com.android.internal.R.bool.config_suspendWhenScreenOffDueToProximity);
-        mShowWirelessChargingAnimationConfig = context.getResources().getBoolean(
-                com.android.internal.R.bool.config_showBuiltinWirelessChargingAnim);
 
         mShouldNotifyInputAboutWakefulnessChanges =
                 !(Flags.interactiveDozeExperience()
