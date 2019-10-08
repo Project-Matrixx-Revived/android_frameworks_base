@@ -15910,7 +15910,6 @@ public final class Settings {
                 "identity_check_notification_view_details_clicked";
 
         /**
-<<<<<<< HEAD
          * Tracks if the user has interacted with the Identity Check x MTL promo notification.
          * The notification should only appear once per user via Safety Center.
          * @hide
