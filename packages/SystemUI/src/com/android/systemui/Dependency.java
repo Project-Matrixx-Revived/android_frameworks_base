@@ -14,6 +14,7 @@
 
 package com.android.systemui;
 
+import com.android.systemui.rotation.RotationPolicyWrapper;
 import android.annotation.Nullable;
 import android.os.Handler;
 import android.os.Looper;
@@ -155,6 +156,8 @@ public class Dependency {
     @Inject Lazy<SysUIStateDisplaysInteractor> mSysUIStateDisplaysInteractor;
     @Inject Lazy<LockscreenSmartspaceController> mLockscreenSmartspaceControllerLazy;
 
+    @Inject Lazy<RotationPolicyWrapper> mRotationPolicyWrapperLazy;
+
     @Inject
     public Dependency() {
     }
@@ -203,6 +206,8 @@ public class Dependency {
                 StatusBarWindowControllerStore.class, mStatusBarWindowControllerStoreLazy::get);
         mProviders.put(LockscreenSmartspaceController.class,
                 mLockscreenSmartspaceControllerLazy::get);
+
+        mProviders.put(RotationPolicyWrapper.class, mRotationPolicyWrapperLazy::get);
 
         Dependency.setInstance(this);
     }
