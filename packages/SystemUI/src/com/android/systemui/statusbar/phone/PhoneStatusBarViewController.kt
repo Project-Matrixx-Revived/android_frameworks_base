@@ -44,6 +44,7 @@ import com.android.systemui.statusbar.core.StatusBarEventForwardingModernization
 import com.android.systemui.statusbar.data.repository.StatusBarConfigurationController
 import com.android.systemui.statusbar.gesture.StatusBarLongPressGestureDetector
 import com.android.systemui.statusbar.layout.StatusBarContentInsetsProvider
+import com.android.systemui.statusbar.policy.BurnInProtectionController
 import com.android.systemui.statusbar.policy.Clock
 import com.android.systemui.statusbar.policy.ConfigurationController
 import com.android.systemui.statusbar.window.StatusBarWindowControllerStore
@@ -507,8 +508,12 @@ private constructor(
         private val lazyShadeDisplaysRepository: Lazy<ShadeDisplaysRepository>,
         private val statusBarWindowControllerStore: StatusBarWindowControllerStore,
         private val tunerService: TunerService,
+        private val burnInProtectionController: BurnInProtectionController,
     ) {
         fun create(view: PhoneStatusBarView): PhoneStatusBarViewController {
+            if (view.context.displayId == DEFAULT_DISPLAY) {
+                burnInProtectionController.setPhoneStatusBarView(view)
+            }
             return PhoneStatusBarViewController(
                 view,
                 progressProvider.getOrNull(),
