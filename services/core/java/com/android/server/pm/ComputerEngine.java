@@ -88,6 +88,7 @@ import android.content.pm.InstrumentationInfo;
 import android.content.pm.KeySet;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageInfoList;
+import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
 import android.content.pm.PackageManagerInternal;
 import android.content.pm.ParceledListSlice;
@@ -428,6 +429,10 @@ public class ComputerEngine implements Computer {
     private final DomainVerificationManagerInternal mDomainVerificationManager;
     private final PackageManagerInternal.ExternalSourcesPolicy mExternalSourcesPolicy;
     private final CrossProfileIntentResolverEngine mCrossProfileIntentResolverEngine;
+
+    private static final String AURORA_SERVICES = "com.aurora.services";
+    private static final String AURORA_STORE = "com.aurora.store";
+    private static final String PLAY_STORE = "com.android.vending";
 
     // PackageManagerService attributes that are primitives are referenced through the
     // pms object directly.  Primitives are the only attributes so referenced.
@@ -5171,6 +5176,24 @@ public class ComputerEngine implements Computer {
         if (ps == null || shouldFilterApplicationIncludingUninstalledNotArchived(ps, callingUid,
                 userId)) {
             return null;
+        }
+
+        final InstallSource installSource = ps.getInstallSource();
+        final String installerPackageName =
+                installSource != null ? installSource.mInstallerPackageName : null;
+        final PackageStateInternal playStore = mSettings.getPackage(PLAY_STORE);
+        if (installerPackageName != null && playStore != null
+                && callingUid != Process.SYSTEM_UID
+                && (AURORA_STORE.equals(installerPackageName)
+                || AURORA_SERVICES.equals(installerPackageName))) {
+            return InstallSource.create(PLAY_STORE, PLAY_STORE, PLAY_STORE,
+                            installSource.mInstallerPackageUid,
+                            installSource.mOriginalInstallerUid,
+                            installSource.mUpdateOwnerPackageName,
+                            installSource.mInstallerAttributionTag,
+                            PackageInstaller.PACKAGE_SOURCE_STORE)
+                    .setInitiatingPackageSignatures(
+                            new PackageSignatures(playStore.getSigningDetails()));
         }
 
         return ps.getInstallSource();
