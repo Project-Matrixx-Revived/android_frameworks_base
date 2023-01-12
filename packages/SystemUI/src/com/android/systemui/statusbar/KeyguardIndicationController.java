@@ -255,6 +255,7 @@ public class KeyguardIndicationController {
     private boolean mInited;
 
     private IBatteryPropertiesRegistrar mBatteryPropertiesRegistrar;
+    private boolean mAlternateFastchargeInfoUpdate;
 
     private boolean mFaceDetectionRunning;
     private int mCurrentDivider;
@@ -471,9 +472,13 @@ public class KeyguardIndicationController {
 
         mCurrentDivider = mContext.getResources().getInteger(R.integer.config_currentInfoDivider);
 
-        mBatteryPropertiesRegistrar =
+        mAlternateFastchargeInfoUpdate =
+                    mContext.getResources().getBoolean(R.bool.config_alternateFastchargeInfoUpdate);
+        if (mAlternateFastchargeInfoUpdate) {
+            mBatteryPropertiesRegistrar =
                     IBatteryPropertiesRegistrar.Stub.asInterface(
                     ServiceManager.getService("batteryproperties"));
+        }
     }
 
     @Nullable
@@ -1710,7 +1715,7 @@ public class KeyguardIndicationController {
                     mChargingTimeRemaining = -1;
                 }
             }
-            if (wasPluggedIn != mPowerPluggedIn) {
+            if (mAlternateFastchargeInfoUpdate && (wasPluggedIn != mPowerPluggedIn)) {
                 if (mPowerPluggedIn) {
                     mUpdateInfo.run();
                 } else {
