@@ -114,9 +114,8 @@ constructor(
                         return
                     }
 
-                    if (!pluggedIn && nowPluggedIn) {
-                        startRippleWithDebounce()
-                    }
+                    // Matrixx: the charging animation already has its own ripple,
+                    // so don't start a second one for wired charging.
                     pluggedIn = nowPluggedIn
                 }
             }
