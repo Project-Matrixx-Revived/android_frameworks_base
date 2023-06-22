@@ -102,6 +102,7 @@ public class StatusBarIconControllerImpl implements Tunable,
         commandQueue.addCallback(mCommandQueueCallbacks);
         tunerService.addTunable(this, ICON_HIDE_LIST);
         demoModeController.addCallback(this);
+        configurationController.addCallback(this);
         dumpManager.registerDumpable(getClass().getSimpleName(), this);
 
         addModernBindableIcons(modernIconsRegistry);
@@ -505,6 +506,16 @@ public class StatusBarIconControllerImpl implements Tunable,
         List<String> s = new ArrayList<>();
         s.add(DemoMode.COMMAND_STATUS);
         return s;
+    }
+
+    @Override
+    public void onThemeChanged() {
+        // Re-create every icon group so icons pick up the new theme colors
+        for (int i = mIconGroups.size() - 1; i >= 0; --i) {
+            IconManager group = mIconGroups.get(i);
+            removeIconGroup(group);
+            addIconGroup(group);
+        }
     }
 
     private String createExternalSlotName(String slot) {
