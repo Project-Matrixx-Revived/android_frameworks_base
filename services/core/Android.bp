@@ -268,6 +268,7 @@ java_library_static {
         "clipboard_flags_lib",
         "aconfig_adbdauth_flags_java_lib",
         "AvfBuildFlags",
+        "vendor.aospa.biometrics.face",
         "textclassifier_flags_lib",
         "lights_flags_lib",
         "android.bpfprogs.flags-aconfig-java",
