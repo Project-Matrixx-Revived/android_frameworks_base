@@ -448,9 +448,15 @@ public class KeyguardIndicationController {
         }
     }
 
+    public void setIndicationAreaTop(ViewGroup indicationAreaTop) {
+        mFaceIconView = indicationAreaTop.findViewById(R.id.face_unlock_icon);
+        if (mFaceIconView != null) {
+            mFaceIconView.updateColor();
+        }
+    }
+
     public void setIndicationArea(ViewGroup indicationArea) {
         mIndicationArea = indicationArea;
-        mFaceIconView = indicationArea.findViewById(R.id.face_unlock_icon);
         mTopIndicationView = indicationArea.findViewById(R.id.keyguard_indication_text);
         mLockScreenIndicationView = indicationArea.findViewById(
                 R.id.keyguard_indication_text_bottom);
@@ -1133,14 +1139,15 @@ public class KeyguardIndicationController {
             return;
         }
 
-        if (mFaceIconView != null) {
-            if (TextUtils.equals(biometricMessage,
-                    mContext.getString(R.string.keyguard_face_successful_unlock))) {
-                mFaceIconView.setState(FaceUnlockImageView.State.SUCCESS);
-            } else if (TextUtils.equals(biometricMessage,
-                    mContext.getString(R.string.keyguard_face_failed))) {
-                mFaceIconView.setState(FaceUnlockImageView.State.NOT_VERIFIED);
-            }
+        if (TextUtils.equals(biometricMessage,
+                mContext.getString(R.string.keyguard_face_successful_unlock))) {
+            updateFaceIconViewState(FaceUnlockImageView.State.SUCCESS);
+        } else if (TextUtils.equals(biometricMessage,
+                mContext.getString(R.string.keyguard_face_failed))) {
+            updateFaceIconViewState(FaceUnlockImageView.State.NOT_VERIFIED);
+        } else if (TextUtils.equals(biometricMessage,
+                mContext.getString(R.string.face_unlock_recognizing))) {
+            updateFaceIconViewState(FaceUnlockImageView.State.SCANNING);
         }
 
         if (mBiometricMessageSource != null && biometricSourceType == null) {
@@ -1176,10 +1183,6 @@ public class KeyguardIndicationController {
     }
 
     private void showFaceUnlockRecognizingMessage() {
-        if (mFaceIconView != null) {
-            mFaceIconView.setVisibility(View.VISIBLE);
-            mFaceIconView.setState(FaceUnlockImageView.State.SCANNING);
-        }
         showBiometricMessage(mContext.getResources().getString(
                 R.string.face_unlock_recognizing), FACE);
     }
@@ -1194,6 +1197,7 @@ public class KeyguardIndicationController {
                 && TextUtils.equals(mBiometricMessage, faceUnlockMessage)) {
             mBiometricMessage = null;
             hideBiometricMessage();
+            updateFaceIconViewState(FaceUnlockImageView.State.HIDDEN);
         }
     }
 
@@ -1917,6 +1921,12 @@ public class KeyguardIndicationController {
                     }
                 }
             };
+
+    private void updateFaceIconViewState(FaceUnlockImageView.State state) {
+        if (mFaceIconView != null) {
+            mFaceIconView.setState(state);
+        }
+    }
 
     private final KeyguardStateController.Callback mKeyguardStateCallback =
             new KeyguardStateController.Callback() {
