@@ -677,6 +677,13 @@ constructor(
             settingsObserver,
             UserHandle.USER_ALL,
         )
+        // Read the initial value instead of assuming true until the setting changes
+        allowMediaPlayerOnLockScreen =
+            secureSettings.getBoolForUser(
+                Settings.Secure.MEDIA_CONTROLS_LOCK_SCREEN,
+                true,
+                UserHandle.USER_CURRENT,
+            )
 
         // Listen to the communal UI state. Make sure that communal UI is showing and hub itself
         // is
