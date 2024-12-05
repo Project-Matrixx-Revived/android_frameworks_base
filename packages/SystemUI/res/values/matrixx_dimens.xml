@@ -16,4 +16,8 @@
         <attr format="boolean" name="removeTextDescent" />
         <attr format="dimension" name="textDescentExtraPadding" />
     </declare-styleable>
+
+    <declare-styleable name="ProgressImageView">
+        <attr name="typeface" format="string" />
+    </declare-styleable>
 </resources>
