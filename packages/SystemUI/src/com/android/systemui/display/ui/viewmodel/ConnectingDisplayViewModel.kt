@@ -15,6 +15,7 @@
  */
 package com.android.systemui.display.ui.viewmodel
 
+import android.os.SystemProperties
 import android.app.Dialog
 import android.content.Context
 import android.provider.Settings.Secure.MIRROR_BUILT_IN_DISPLAY
@@ -225,7 +226,9 @@ constructor(
                     }
                     MIRROR -> pendingDisplay.enableForMirroring()
                     NOT_SPECIFIED ->
-                        pendingDisplay.showConnectionDialog(
+                        if (SystemProperties.getBoolean(DISABLE_MIRRORING_CONFIRMATION_DIALOG, false))
+                            pendingDisplay.enableForMirroring()
+                        else pendingDisplay.showConnectionDialog(
                             concurrentDisplaysInProgress,
                             isInKioskMode = false,
                             isDesktopModeSupported = desktopState.canEnterDesktopMode,
@@ -315,5 +318,7 @@ constructor(
 
     private companion object {
         const val TAG: String = "ConnectingDisplayViewModel"
+        private const val DISABLE_MIRRORING_CONFIRMATION_DIALOG =
+            "persist.sys.disable_mirroring_confirmation_dialog"
     }
 }
