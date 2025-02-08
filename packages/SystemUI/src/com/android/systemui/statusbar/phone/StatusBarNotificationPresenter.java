@@ -28,6 +28,11 @@ import android.os.ServiceManager;
 import android.service.notification.StatusBarNotification;
 import android.service.vr.IVrManager;
 import android.service.vr.IVrStateCallbacks;
+import android.database.ContentObserver;
+import android.os.UserHandle;
+import android.provider.Settings;
+import android.provider.Telephony.Sms;
+import android.telecom.TelecomManager;
 import android.util.Log;
 import android.util.Slog;
 
@@ -73,6 +78,9 @@ import com.android.systemui.statusbar.notification.stack.NotificationListContain
 import com.android.systemui.statusbar.notification.stack.NotificationStackScrollLayoutController;
 import com.android.systemui.statusbar.policy.KeyguardStateController;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Set;
 
 import javax.inject.Inject;
@@ -108,6 +116,9 @@ class StatusBarNotificationPresenter implements NotificationPresenter, CommandQu
     private final NTForbiddenSwipeDownQSController mNTForbiddenSwipeDownQSController;
 
     protected boolean mVrMode;
+    private boolean mLessBoringHeadsUp;
+    private final TelecomManager mTm;
+    private final List<String> mHeadsUpWhitelistPackages = new ArrayList<>();
 
     @Inject
     StatusBarNotificationPresenter(
@@ -166,6 +177,7 @@ class StatusBarNotificationPresenter implements NotificationPresenter, CommandQu
                 ServiceManager.getService(Context.STATUS_BAR_SERVICE));
         mNotifListContainer = notificationListContainer;
         mDeviceUnlockedInteractor = deviceUnlockedInteractor;
+        mTm = (TelecomManager) context.getSystemService(Context.TELECOM_SERVICE);
         mNTForbiddenSwipeDownQSController = forbiddenSwipeDownQSController;
 
         IVrManager vrManager = IVrManager.Stub.asInterface(ServiceManager.getService(
@@ -188,12 +200,37 @@ class StatusBarNotificationPresenter implements NotificationPresenter, CommandQu
             visualInterruptionDecisionProvider.addCondition(mVrModeCondition);
             visualInterruptionDecisionProvider.addFilter(mNeedsRedactionFilter);
             visualInterruptionDecisionProvider.addCondition(mPanelsDisabledCondition);
+            visualInterruptionDecisionProvider.addFilter(mLessBoringFilter);
             mLockscreenUserManager.setUpWithPresenter(this);
             mGutsManager.setUpWithPresenter(
                     this, mNotifListContainer, mOnSettingsClickListener);
 
             onUserSwitched(mLockscreenUserManager.getCurrentUserId());
         });
+
+        ContentObserver headsUpObserver = new ContentObserver(null) {
+            @Override
+            public void onChange(boolean selfChange) {
+                mLessBoringHeadsUp = Settings.System.getIntForUser(
+                        context.getContentResolver(),
+                        Settings.System.LESS_BORING_HEADS_UP,
+                        0, UserHandle.USER_CURRENT) == 1;
+            }
+        };
+        context.getContentResolver().registerContentObserver(
+                Settings.System.getUriFor(Settings.System.LESS_BORING_HEADS_UP),
+                true, headsUpObserver, UserHandle.USER_ALL);
+        headsUpObserver.onChange(true);
+
+        String dialer = mTm != null ? mTm.getDefaultDialerPackage() : null;
+        if (dialer != null && !dialer.isEmpty()) {
+            mHeadsUpWhitelistPackages.add(dialer.toLowerCase());
+        }
+        String sms = Sms.getDefaultSmsPackage(context);
+        if (sms != null && !sms.isEmpty()) {
+            mHeadsUpWhitelistPackages.add(sms.toLowerCase());
+        }
+        mHeadsUpWhitelistPackages.addAll(Arrays.asList("dialer", "messaging", "messenger", "clock"));
     }
 
     /** Called when the shade has been emptied to attempt to close the shade */
@@ -388,6 +425,16 @@ class StatusBarNotificationPresenter implements NotificationPresenter, CommandQu
                 @Override
                 public boolean shouldSuppress() {
                     return !mCommandQueue.panelsEnabled();
+                }
+            };
+
+    private final VisualInterruptionFilter mLessBoringFilter =
+            new VisualInterruptionFilter(Set.of(PEEK), "less boring heads up") {
+                @Override
+                public boolean shouldSuppress(@NonNull NotificationEntry entry) {
+                    if (!mLessBoringHeadsUp) return false;
+                    return !mHeadsUpWhitelistPackages.contains(
+                            entry.getSbn().getPackageName().toLowerCase());
                 }
             };
 }
