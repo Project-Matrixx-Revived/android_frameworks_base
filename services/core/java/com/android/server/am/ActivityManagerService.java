@@ -21243,20 +21243,20 @@ public class ActivityManagerService extends IActivityManager.Stub
     }
 
     private boolean mThreeFingersSwipeEnabled;
+    private boolean mThreeFingerGestureActive;
 
     @Override
     public boolean isThreeFingersSwipeActive() {
-        if (!mThreeFingersSwipeEnabled)
-            return false;
-        synchronized (this) {
-            return Settings.System.getIntForUser(mContext.getContentResolver(),
-                    Settings.System.THREE_FINGER_GESTURE_ACTIVE, 0,
-                    UserHandle.USER_CURRENT) == 1;
-        }
+        return mThreeFingersSwipeEnabled && mThreeFingerGestureActive;
     }
 
     @Override
     public void setThreeFingersSwipeActive(boolean active) {
         mThreeFingersSwipeEnabled = active;
+    }
+
+    @Override
+    public void setThreeGestureStateActive(boolean active) {
+        mThreeFingerGestureActive = active;
     }
 }
