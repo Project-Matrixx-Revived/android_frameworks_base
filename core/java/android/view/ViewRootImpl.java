@@ -1373,7 +1373,11 @@ public final class ViewRootImpl implements ViewParent,
     private static boolean sToolkitSetFrameRateReadOnlyFlagValue;
     private static boolean sToolkitMetricsForFrameRateDecisionFlagValue;
 
-    private static final boolean sEnableVrr = ViewProperties.vrr_enabled().orElse(true);
+    // Disable VRR feature to meet power expectations.
+    // VRR wakes up the idle device after 750ms timeout. This bounds Display and GPU to
+    // wake up as well, leading to higher power consumption during idling.
+    // Google bug: 409971466
+    private static final boolean sEnableVrr = false;
     private static final boolean sToolkitInitialTouchBoostFlagValue = toolkitInitialTouchBoost();
     private static boolean sToolkitFrameRateDebugFlagValue =  toolkitFrameRateDebug();
     private static boolean sToolkitDisableCategoryOnMrrFlagValue =  toolkitDisableCategoryOnMrr();
