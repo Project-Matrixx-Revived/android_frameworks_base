@@ -318,4 +318,7 @@
     <item type="id" name="custom_overlay_container" />
     <item type="id" name="default_weather_image" />
     <item type="id" name="default_weather_text" />
+
+    <!-- Clock face -->
+    <item type="id" name="original_text_color" />
 </resources>
