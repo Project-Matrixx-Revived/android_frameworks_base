@@ -20,6 +20,7 @@ package com.android.systemui.keyguard.ui.binder
 import android.annotation.SuppressLint
 import android.content.res.ColorStateList
 import android.graphics.drawable.Animatable2
+import android.os.VibrationEffect
 import android.graphics.drawable.LayerDrawable
 import android.util.Size
 import android.view.View
@@ -283,7 +284,7 @@ constructor(
                         onTouchListener,
                     )
             } else {
-                view.setOnClickListener(OnClickListener(viewModel, checkNotNull(falsingManager)))
+                view.setOnClickListener(OnClickListener(viewModel, checkNotNull(falsingManager), vibratorHelper))
                 view.updateLongClickListener(null)
             }
         } else {
@@ -346,6 +347,7 @@ constructor(
     private class OnClickListener(
         private val viewModel: KeyguardQuickAffordanceViewModel,
         private val falsingManager: FalsingManager,
+        private val vibratorHelper: VibratorHelper?,
     ) : View.OnClickListener {
         override fun onClick(view: View) {
             if (falsingManager.isFalseTap(FalsingManager.LOW_PENALTY)) {
@@ -359,6 +361,20 @@ constructor(
                         expandable = Expandable.fromView(view),
                         slotId = viewModel.slotId,
                     )
+                )
+                val rich = vibratorHelper?.areAllPrimitivesSupported(
+                    VibrationEffect.Composition.PRIMITIVE_TICK,
+                    VibrationEffect.Composition.PRIMITIVE_QUICK_RISE,
+                    VibrationEffect.Composition.PRIMITIVE_QUICK_FALL,
+                ) == true
+                vibratorHelper?.vibrate(
+                    if (viewModel.isActivated) {
+                        if (rich) KeyguardBottomAreaVibrations.Activated
+                        else KeyguardBottomAreaVibrations.ActivatedAlt
+                    } else {
+                        if (rich) KeyguardBottomAreaVibrations.Deactivated
+                        else KeyguardBottomAreaVibrations.DeactivatedAlt
+                    }
                 )
             }
         }
