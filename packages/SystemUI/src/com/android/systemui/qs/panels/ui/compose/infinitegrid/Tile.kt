@@ -19,6 +19,9 @@
 package com.android.systemui.qs.panels.ui.compose.infinitegrid
 
 import android.content.Context
+import android.provider.Settings
+import android.os.UserHandle
+import android.database.ContentObserver
 import android.content.res.Resources
 import android.os.Trace
 import android.service.quicksettings.Tile.STATE_ACTIVE
@@ -46,9 +49,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -522,6 +530,35 @@ object TileMotionTestKeys {
     val Squishness = MotionTestValueKey<Float>("tile_squishiness")
 }
 
+@Composable
+fun rememberTileShapeMode(): Int {
+    val context = LocalContext.current
+    val contentResolver = context.contentResolver
+    fun readShapeMode(): Int =
+        try {
+            Settings.System.getIntForUser(
+                contentResolver, Settings.System.QS_TILE_SHAPE, 0, UserHandle.USER_CURRENT
+            )
+        } catch (_: Throwable) {
+            0
+        }
+    var shapeMode by remember { mutableIntStateOf(readShapeMode()) }
+    DisposableEffect(contentResolver) {
+        val observer =
+            object : ContentObserver(null) {
+                override fun onChange(selfChange: Boolean) {
+                    context.mainExecutor.execute { shapeMode = readShapeMode() }
+                }
+            }
+        contentResolver.registerContentObserver(
+            Settings.System.getUriFor(Settings.System.QS_TILE_SHAPE),
+            false, observer, UserHandle.USER_ALL
+        )
+        onDispose { contentResolver.unregisterContentObserver(observer) }
+    }
+    return shapeMode
+}
+
 private object TileDefaults {
     /** An active tile uses the active color as background */
     @Composable
@@ -609,19 +646,29 @@ private object TileDefaults {
 
     @Composable
     fun iconRadius(uiState: TileUiState): Dp {
-        return when (uiState.visualState) {
-            STATE_ACTIVE -> ActiveIconCornerRadius
-            STATE_INACTIVE -> InactiveIconCornerRadius
-            else -> InactiveIconCornerRadius
+        return when (rememberTileShapeMode()) {
+            1 -> InactiveIconCornerRadius /* Circle */
+            2 -> ActiveIconCornerRadius /* Rounded square */
+            3 -> 0.dp /* Square */
+            else ->
+                when (uiState.visualState) {
+                    STATE_ACTIVE -> ActiveIconCornerRadius
+                    else -> InactiveIconCornerRadius
+                }
         }
     }
 
     @Composable
     fun tileRadius(uiState: TileUiState): Dp {
-        return when (uiState.visualState) {
-            STATE_ACTIVE -> ActiveTileCornerRadius
-            STATE_INACTIVE -> InactiveTileCornerRadius
-            else -> InactiveTileCornerRadius
+        return when (rememberTileShapeMode()) {
+            1 -> InactiveTileCornerRadius /* Circle */
+            2 -> ActiveTileCornerRadius /* Rounded square */
+            3 -> 0.dp /* Square */
+            else ->
+                when (uiState.visualState) {
+                    STATE_ACTIVE -> ActiveTileCornerRadius
+                    else -> InactiveTileCornerRadius
+                }
         }
     }
 
