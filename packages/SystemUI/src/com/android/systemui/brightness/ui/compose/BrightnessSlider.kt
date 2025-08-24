@@ -43,6 +43,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -148,6 +149,8 @@ fun BrightnessSlider(
     val cr = context.contentResolver
 
     var hapticsEnabled by remember { mutableStateOf(readEnableHaptics(cr)) }
+
+    val trackCornerDp = sliderTrackCorner(rememberSliderShapeMode())
 
     var value by remember(gammaValue) { mutableIntStateOf(gammaValue) }
     val animatedValue by
@@ -375,7 +378,7 @@ fun BrightnessSlider(
                                 )
                             }
                         },
-                trackCornerSize = SliderTrackRoundedCorner,
+                trackCornerSize = trackCornerDp,
                 trackInsideCornerSize = 2.dp,
                 drawStopIndicator = null,
                 thumbTrackGapSize = ThumbTrackGapSize,
@@ -400,6 +403,44 @@ fun BrightnessSlider(
             }
         }
     }
+}
+
+private fun sliderTrackCorner(shapeMode: Int): Dp =
+    when (shapeMode) {
+        1 -> 24.dp /* Circle */
+        2 -> 12.dp /* Rounded square */
+        3 -> 0.dp /* Square */
+        else -> SliderTrackRoundedCorner
+    }
+
+@Composable
+fun rememberSliderShapeMode(): Int {
+    val context = LocalContext.current
+    val contentResolver = context.contentResolver
+    fun readShapeMode(): Int =
+        try {
+            Settings.System.getIntForUser(
+                contentResolver, Settings.System.QS_BRIGHTNESS_SLIDER_SHAPE, 0,
+                UserHandle.USER_CURRENT
+            )
+        } catch (_: Throwable) {
+            0
+        }
+    var shapeMode by remember { mutableIntStateOf(readShapeMode()) }
+    DisposableEffect(contentResolver) {
+        val observer =
+            object : ContentObserver(null) {
+                override fun onChange(selfChange: Boolean) {
+                    context.mainExecutor.execute { shapeMode = readShapeMode() }
+                }
+            }
+        contentResolver.registerContentObserver(
+            Settings.System.getUriFor(Settings.System.QS_BRIGHTNESS_SLIDER_SHAPE),
+            false, observer, UserHandle.USER_ALL
+        )
+        onDispose { contentResolver.unregisterContentObserver(observer) }
+    }
+    return shapeMode
 }
 
 private fun Modifier.sliderBackground(
@@ -462,11 +503,18 @@ private fun drawAutoBrightnessButton(
         R.drawable.ic_qs_brightness_auto_off
     }
 
+    val autoIconShape =
+        when (rememberSliderShapeMode()) {
+            2 -> RoundedCornerShape(12.dp)
+            3 -> RoundedCornerShape(0.dp)
+            else -> CircleShape
+        }
+
     IconButton(
         onClick = { coroutineScope.launch { onIconClick() } },
         modifier = Modifier
             .size(52.dp)
-            .clip(CircleShape)
+            .clip(autoIconShape)
             .background(backgroundColor)
     ) {
         Icon(
@@ -497,6 +545,7 @@ fun BrightnessSliderContainer(
         )
     val overriddenByAppState by viewModel.brightnessOverriddenByWindow.collectAsStateWithLifecycle()
     var dragging by remember { mutableStateOf(false) }
+    val shapeMode = rememberSliderShapeMode()
     var enabled by remember { mutableStateOf(false) }
 
     DisposableEffectWithLifecycle(Unit) {
@@ -551,12 +600,17 @@ fun BrightnessSliderContainer(
             modifier =
                 Modifier.borderOnFocus(
                         color = MaterialTheme.colorScheme.secondary,
-                        cornerSize = CornerSize(SliderTrackRoundedCorner),
+                        cornerSize = CornerSize(sliderTrackCorner(shapeMode)),
                     )
                     .then(if (viewModel.showMirror) Modifier.drawInOverlay() else Modifier)
                     .sliderBackground(
                         DpSize(dimensions.backgroundFrameWidth, dimensions.backgroundFrameHeight),
-                        dimensions.backgroundRoundedCorner,
+                        when (shapeMode) {
+                            1 -> 50.dp /* Circle */
+                            2 -> 24.dp /* Rounded square */
+                            3 -> 0.dp /* Square */
+                            else -> dimensions.backgroundRoundedCorner
+                        },
                         containerColor,
                     )
                     .fillMaxWidth()
