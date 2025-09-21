@@ -513,6 +513,9 @@ public class KeyguardStatusBarViewController extends ViewController<KeyguardStat
                 false,
                 mVolumeSettingObserver,
                 UserHandle.USER_ALL);
+        mView.getContext().getContentResolver().registerContentObserver(
+                Settings.System.getUriFor(Settings.System.TINT_STATUSBAR_ICONS_WITH_ACCENT),
+                false, mAccentColorSettingObserver, UserHandle.USER_ALL);
         mTunerService.addTunable(this, STATUSBAR_EXTRA_PADDING_START);
         mTunerService.addTunable(this, STATUSBAR_EXTRA_PADDING_TOP);
         mTunerService.addTunable(this, STATUSBAR_EXTRA_PADDING_END);
@@ -574,6 +577,8 @@ public class KeyguardStatusBarViewController extends ViewController<KeyguardStat
         mDisableStateTracker.stopTracking(mCommandQueue);
         mSecureSettings.unregisterContentObserverSync(mIconHideListObserver);
         mSecureSettings.unregisterContentObserverAsync(mVolumeSettingObserver);
+        mView.getContext().getContentResolver()
+                .unregisterContentObserver(mAccentColorSettingObserver);
         if (mTintedIconManager != null) {
             mStatusBarIconController.removeIconGroup(mTintedIconManager);
         }
@@ -885,6 +890,15 @@ public class KeyguardStatusBarViewController extends ViewController<KeyguardStat
         @Override
         public void onChange(boolean selfChange) {
             updateBlockedIcons();
+        }
+    };
+
+    private final ContentObserver mAccentColorSettingObserver =
+            new ContentObserver(new android.os.Handler(android.os.Looper.getMainLooper())) {
+        @Override
+        public void onChange(boolean selfChange) {
+            // Re-apply icon colors when accent color setting changes
+            onThemeChanged();
         }
     };
 
