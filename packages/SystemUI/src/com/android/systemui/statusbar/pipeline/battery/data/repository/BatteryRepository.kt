@@ -21,6 +21,7 @@ import android.database.ContentObserver
 import android.os.Handler
 import android.os.Looper
 import android.os.UserHandle
+import android.provider.Settings
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.dagger.qualifiers.Background
@@ -85,6 +86,9 @@ interface BatteryRepository {
      * we should show the battery percentage in the home screen status bar
      */
     val showBatteryPercentMode: StateFlow<Int>
+
+    /** [Settings.System.TINT_STATUSBAR_ICONS_WITH_ACCENT]: tint status bar icons with accent */
+    val tintStatusBarIconsWithAccent: StateFlow<Boolean>
 
     companion object {
         const val ICON_STYLE_DEFAULT = 0
@@ -374,6 +378,29 @@ constructor(
                 started = SharingStarted.Lazily,
                 initialValue = BatteryRepository.SHOW_PERCENT_HIDDEN,
             )
+
+    override val tintStatusBarIconsWithAccent =
+        callbackFlow {
+                val resolver = context.contentResolver
+                fun readSetting(): Boolean =
+                    Settings.System.getIntForUser(resolver,
+                        Settings.System.TINT_STATUSBAR_ICONS_WITH_ACCENT, 0,
+                        UserHandle.USER_CURRENT) == 1
+                val observer =
+                    object : ContentObserver(Handler(Looper.getMainLooper())) {
+                        override fun onChange(selfChange: Boolean) {
+                            trySend(readSetting())
+                        }
+                    }
+                resolver.registerContentObserver(
+                    Settings.System.getUriFor(Settings.System.TINT_STATUSBAR_ICONS_WITH_ACCENT),
+                    false, observer, UserHandle.USER_ALL)
+                trySend(readSetting())
+                awaitClose { resolver.unregisterContentObserver(observer) }
+            }
+            .distinctUntilChanged()
+            .flowOn(bgDispatcher)
+            .stateIn(scope = scope, started = SharingStarted.Lazily, initialValue = false)
 
     /** Get and re-fetch the estimate every 2 minutes while active */
     private val estimate: Flow<String?> = flow {
