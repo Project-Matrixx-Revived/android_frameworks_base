@@ -1266,6 +1266,9 @@ public class KeyguardIndicationController {
                     case 0: // Hidden
                         newIndication = "";
                         break;
+                    case 4: // Current user name
+                        newIndication = getAmbientUserName();
+                        break;
                     case 2: // Battery level & battery temperature
                         appendIcons(b, batteryLevel, batteryIcon, icons);
                         b.append(" | ");
@@ -1314,6 +1317,15 @@ public class KeyguardIndicationController {
         mTopIndicationView.setText(null);
         mLockScreenIndicationView.setVisibility(View.VISIBLE);
         updateLockScreenIndications(animate, getCurrentUser());
+    }
+
+    private String getAmbientUserName() {
+        UserManager um = mContext.getSystemService(UserManager.class);
+        UserInfo info = um != null ? um.getUserInfo(getCurrentUser()) : null;
+        if (info != null && !TextUtils.isEmpty(info.name)) {
+            return info.name;
+        }
+        return mContext.getString(R.string.default_user_name);
     }
 
     private int getAmbientShowSettings() {
