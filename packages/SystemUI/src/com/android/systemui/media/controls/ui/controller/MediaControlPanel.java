@@ -130,6 +130,7 @@ import com.android.systemui.util.ColorUtilKt;
 import com.android.systemui.util.animation.TransitionLayout;
 import com.android.systemui.util.concurrency.DelayableExecutor;
 import com.android.systemui.util.settings.GlobalSettings;
+import com.android.systemui.util.settings.SecureSettings;
 
 import dagger.Lazy;
 
@@ -234,6 +235,7 @@ public class MediaControlPanel {
     private TurbulenceNoiseController mTurbulenceNoiseController;
     private LoadingEffect mLoadingEffect;
     private final GlobalSettings mGlobalSettings;
+    private final SecureSettings mSecureSettings;
     private TurbulenceNoiseAnimationConfig mTurbulenceNoiseAnimationConfig;
     private boolean mWasPlaying = false;
     private boolean mButtonClicked = false;
@@ -290,6 +292,7 @@ public class MediaControlPanel {
             CommunalSceneInteractor communalSceneInteractor,
             NotificationLockscreenUserManager lockscreenUserManager,
             GlobalSettings globalSettings,
+            SecureSettings secureSettings,
             CommunalTransitionAnimatorController.Factory communalAnimationControllerFactory
     ) {
         mContext = context;
@@ -318,7 +321,7 @@ public class MediaControlPanel {
         });
 
         mGlobalSettings = globalSettings;
-        updateAnimatorDurationScale();
+        mSecureSettings = secureSettings;
     }
 
     /**
@@ -411,7 +414,9 @@ public class MediaControlPanel {
     void updateAnimatorDurationScale() {
         if (mSeekBarObserver != null) {
             mSeekBarObserver.setAnimationEnabled(
-                    mGlobalSettings.getFloat(Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f);
+                    mGlobalSettings.getFloat(Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
+                    && mSecureSettings.getIntForUser(Settings.Secure.MEDIA_SQUIGGLE_ANIMATION,
+                            1, UserHandle.USER_CURRENT) != 0);
         }
     }
 
@@ -436,6 +441,7 @@ public class MediaControlPanel {
         mSeekBarViewModel.setEnabledChangeListener(mEnabledChangeListener);
         mSeekBarViewModel.setContentDescriptionListener(mContentDescriptionListener);
         mMediaViewController.attach(player);
+        updateAnimatorDurationScale();
 
         vh.getPlayer().setOnLongClickListener(v -> {
             if (mFalsingManager.isFalseLongTap(FalsingManager.LOW_PENALTY)) return true;
