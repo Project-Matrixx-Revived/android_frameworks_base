@@ -1024,12 +1024,12 @@ public final class HintManagerService extends SystemService {
             if (mConfig != null) {
                 try {
                     mPowerHal.closeSessionChannel(mTgid, mUid);
-                } catch (DeadObjectException e) {
-                    // If the remote end is dead, then we can assume the channel is closed.
-                } catch (RemoteException e) {
-                    throw new IllegalStateException("Failed to close session channel!", e);
+                } catch (Exception e) {
+                    // Channel already dead or HAL gone, don't crash system_server
+                    Slog.w(TAG, "Session channel already dead for uid " + mUid);
+                } finally {
+                    mConfig = null;
                 }
-                mConfig = null;
             }
         }
 
