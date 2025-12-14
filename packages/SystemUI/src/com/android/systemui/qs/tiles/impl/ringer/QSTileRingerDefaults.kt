@@ -15,6 +15,7 @@
  */
 package com.android.systemui.qs.tiles.impl.ringer
 
+import com.android.systemui.qs.panels.ui.compose.infinitegrid.CustomColorScheme
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.rememberQsTileBackgroundBrush
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.runtime.Composable
@@ -35,7 +36,7 @@ class QSTileRingerTheme(
         @Composable get() = rememberQsTileBackgroundBrush()
     
     override val neutralBg: Color
-        @Composable get() = LocalAndroidColorScheme.current.surfaceEffect1
+        @Composable get() = CustomColorScheme.current.qsTileColor
 
     override val activeIcon: Color
         @Composable get() = MaterialTheme.colorScheme.onPrimary

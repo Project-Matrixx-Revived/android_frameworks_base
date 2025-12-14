@@ -16,6 +16,7 @@
 
 package com.android.systemui.brightness.ui.compose
 
+import com.android.systemui.qs.panels.ui.compose.infinitegrid.CustomColorScheme
 import android.content.ContentResolver
 import android.content.Context
 import android.database.ContentObserver
@@ -696,7 +697,7 @@ private fun drawAutoBrightnessButton(
         targetValue = if (autoMode) {
             MaterialTheme.colorScheme.primary
         } else {
-            LocalAndroidColorScheme.current.surfaceEffect1
+            CustomColorScheme.current.qsTileColor
         }
     )
     val iconTint by animateColorAsState(
