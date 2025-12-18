@@ -1846,6 +1846,10 @@ public class MediaFocusControl implements PlayerFocusEnforcer {
         }
     }
 
+    /*package*/ boolean isMultiAudioFocusEnabled() {
+        return mMultiAudioFocusEnabled;
+    }
+
     public boolean getMultiAudioFocusEnabled() {
         return mMultiAudioFocusEnabled;
     }
