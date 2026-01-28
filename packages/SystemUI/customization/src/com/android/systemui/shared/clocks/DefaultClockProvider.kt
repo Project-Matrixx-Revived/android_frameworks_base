@@ -73,7 +73,7 @@ constructor(
         val clockSettings = settings.copy(axes = ClockAxisStyle(fontAxes))
         val typefaceCache =
             TypefaceCache<Unit>(buffers.infraMessageBuffer, NUM_CLOCK_FONT_ANIMATION_STEPS) {
-                FLEX_TYPEFACE
+                getDefaultClockFontFamily()
             }
         return FlexClockController(
             FlexClockContext(
@@ -114,6 +114,13 @@ constructor(
                     )
                     .let { cfg -> cfg.copy(current = cfg.findStyle(ClockAxisStyle(fontAxes))) },
         )
+    }
+
+    private fun getDefaultClockFontFamily(): Typeface {
+        val resId = resources.getIdentifier("config_clockFontFamily", "string", "android")
+        val family =
+            if (resId != 0) resources.getString(resId) else "google-sans-flex-clock"
+        return Typeface.create(family, Typeface.NORMAL)
     }
 
     companion object {
