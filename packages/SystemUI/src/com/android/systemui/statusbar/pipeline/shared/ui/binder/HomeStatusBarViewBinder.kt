@@ -556,8 +556,11 @@ class HomeStatusBarViewBinderImpl @Inject constructor() : HomeStatusBarViewBinde
             clock.setBackgroundResource(backgrounds[style - 1])
             clock.setPadding(lr, tb, lr, tb)
             clock.setTextAlignment(View.TEXT_ALIGNMENT_CENTER)
-            // White text for visibility on coloured chip backgrounds
-            clock.setTextColor(Color.WHITE)
+            // White text on filled chips; styles 2 and 8 are outline-only,
+            // so leave their colour to the normal dark/light icon tint
+            if (style != 2 && style != 8) {
+                clock.setTextColor(Color.WHITE)
+            }
         }
 
         // Always reset first so the previous active clock loses chip when position changes
