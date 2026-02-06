@@ -616,7 +616,15 @@ private object TileDefaults {
     @Composable
     @ReadOnlyComposable
     fun activeDualTargetTileColors(): TileColors =
-        TileColors(
+        if (DualTargetTileStyleProvider.isSingleToneStyle(LocalContext.current)) {
+            TileColors(
+                background = MaterialTheme.colorScheme.primary,
+                iconBackground = Color.Transparent,
+                label = MaterialTheme.colorScheme.onPrimary,
+                secondaryLabel = MaterialTheme.colorScheme.onPrimary,
+                icon = MaterialTheme.colorScheme.onPrimary,
+            )
+        } else TileColors(
             background = LocalAndroidColorScheme.current.surfaceEffect1,
             iconBackground = MaterialTheme.colorScheme.primary,
             label = MaterialTheme.colorScheme.onSurface,
@@ -629,7 +637,10 @@ private object TileDefaults {
     fun inactiveDualTargetTileColors(): TileColors =
         TileColors(
             background = LocalAndroidColorScheme.current.surfaceEffect1,
-            iconBackground = LocalAndroidColorScheme.current.surfaceEffect2,
+            iconBackground =
+                if (DualTargetTileStyleProvider.isSingleToneStyle(LocalContext.current))
+                    Color.Transparent
+                else LocalAndroidColorScheme.current.surfaceEffect2,
             label = MaterialTheme.colorScheme.onSurface,
             secondaryLabel = MaterialTheme.colorScheme.onSurface,
             icon = MaterialTheme.colorScheme.onSurface,
@@ -750,4 +761,11 @@ private object TileDefaults {
 private fun resources(): Resources {
     LocalConfiguration.current
     return LocalResources.current
+}
+
+/** Dual target tile style: 0 = dual tone (default), 1 = single tone (whole tile coloured). */
+object DualTargetTileStyleProvider {
+    fun isSingleToneStyle(context: Context): Boolean =
+        Settings.System.getInt(context.contentResolver,
+            Settings.System.DUAL_TARGET_TILE_STYLE, 0) == 1
 }
