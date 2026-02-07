@@ -18,14 +18,20 @@ package com.android.systemui.qs.tiles
 
 import android.content.Intent
 import android.os.Handler
+import android.database.ContentObserver
+import android.net.Uri
 import android.os.Looper
+import android.os.UserHandle
+import android.provider.Settings
 import android.os.UserManager
 import android.service.quicksettings.Tile
+import android.text.format.Formatter
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.coroutineScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.android.internal.logging.MetricsLogger
 import com.android.settingslib.graph.SignalDrawable
+import com.android.settingslib.net.DataUsageController
 import com.android.systemui.animation.Expandable
 import com.android.systemui.common.shared.model.Icon
 import com.android.systemui.dagger.qualifiers.Background
@@ -47,6 +53,7 @@ import com.android.systemui.qs.tiles.impl.wifi.domain.interactor.WifiTileUserAct
 import com.android.systemui.qs.tiles.impl.wifi.domain.model.WifiTileModel
 import com.android.systemui.qs.tiles.impl.wifi.ui.mapper.WifiTileMapper
 import com.android.systemui.statusbar.pipeline.shared.ui.model.SignalIcon
+import com.android.systemui.res.R
 import javax.inject.Inject
 import kotlinx.coroutines.launch
 
@@ -84,13 +91,41 @@ constructor(
     private lateinit var tileState: QSTileState
     private val config = qsTileConfigProvider.getConfig(TILE_SPEC)
 
+    private val dataController: DataUsageController by lazy { DataUsageController(mContext) }
+    private var showDataUsage: Boolean = false
+    private val settingsObserver = SettingsObserver(mainHandler)
+
     init {
         lifecycle.coroutineScope.launch {
             lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 dataInteractor.tileData().collect { refreshState(it) }
             }
         }
+        updateDataUsageSetting()
     }
+
+    override fun handleSetListening(listening: Boolean) {
+        super.handleSetListening(listening)
+        if (listening) settingsObserver.observe() else settingsObserver.unobserve()
+    }
+
+    private fun updateDataUsageSetting() {
+        showDataUsage = Settings.System.getIntForUser(mContext.contentResolver,
+            Settings.System.QS_SHOW_DATA_USAGE_TILE, 1, UserHandle.USER_CURRENT) == 1
+    }
+
+    private fun getFormattedWifiDataUsage(): String =
+        try {
+            val info =
+                dataController.getWifiDailyDataUsageInfo(true)
+                    ?: dataController.getWifiDailyDataUsageInfo(false)
+            if (info != null && info.usageLevel >= 0) {
+                Formatter.formatFileSize(mContext, info.usageLevel, Formatter.FLAG_IEC_UNITS) +
+                    " " + mContext.getString(R.string.usage_data)
+            } else ""
+        } catch (e: Exception) {
+            ""
+        }
 
     override fun getTileLabel(): CharSequence = mContext.getString(config.uiConfig.labelRes)
 
@@ -121,7 +156,12 @@ constructor(
                     maybeLoadResourceIcon(resId)
                 } ?: SignalIcon(SignalDrawable.getState(0, 4, false))
             label = tileState.label
-            secondaryLabel = null
+            secondaryLabel =
+                if (showDataUsage && this.state == Tile.STATE_ACTIVE) {
+                    getFormattedWifiDataUsage().ifEmpty { tileState.secondaryLabel }
+                } else {
+                    tileState.secondaryLabel
+                }
             contentDescription = tileState.contentDescription
             expandedAccessibilityClassName = tileState.expandedAccessibilityClassName
             handlesSecondaryClick =
@@ -139,6 +179,23 @@ constructor(
 
     override fun isAvailable(): Boolean {
         return dataInteractor.isAvailable()
+    }
+
+    private inner class SettingsObserver(handler: Handler) : ContentObserver(handler) {
+        fun observe() {
+            mContext.contentResolver.registerContentObserver(
+                Settings.System.getUriFor(Settings.System.QS_SHOW_DATA_USAGE_TILE),
+                false, this, UserHandle.USER_ALL)
+        }
+
+        fun unobserve() {
+            mContext.contentResolver.unregisterContentObserver(this)
+        }
+
+        override fun onChange(selfChange: Boolean, uri: Uri?) {
+            updateDataUsageSetting()
+            refreshState()
+        }
     }
 
     companion object {
