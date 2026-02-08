@@ -341,6 +341,9 @@ constructor(
                             .filterIsInstance<SignalIconModel.CellularTypeIconModel.Cellular>()
                             .let { it.size == 2 && it[0].numberOfLevels == it[1].numberOfLevels }
                     }
+                        .combine(icons[0].disableStackedMobileIcons) { stack, disable ->
+                            stack && !disable
+                        }
                 }
             }
         } else {
