@@ -301,6 +301,7 @@ constructor(
 
     override val isStackable: State<Boolean> =
         if (NewStatusBarIcons.isEnabled) {
+            combine(
             icons.flatMap { iconsBySubId: Map<Int, MobileIconInteractorKairos> ->
                 iconsBySubId.values
                     .map { it.signalLevelIcon }
@@ -313,6 +314,12 @@ constructor(
                             .filterIsInstance<SignalIconModel.CellularTypeIconModel.Cellular>()
                             .let { it.size == 2 && it[0].numberOfLevels == it[1].numberOfLevels }
                     }
+            },
+            icons.flatMap { iconsBySubId ->
+                iconsBySubId.values.firstOrNull()?.disableStackedMobileIcons ?: stateOf(false)
+            },
+            ) { shouldStack, disableStacking ->
+                shouldStack && !disableStacking
             }
         } else {
             stateOf(false)
