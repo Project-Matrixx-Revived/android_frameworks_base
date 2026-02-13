@@ -184,7 +184,9 @@ fun ContentScope.Tile(
                 tile.state.collect { value = it.toIconProvider() }
             }
 
-        val colors = TileDefaults.getColorForState(uiState, iconOnly)
+        val useMinimalStyle = rememberAxTileStyle()
+
+        val colors = TileDefaults.getColorForState(uiState, iconOnly, forceMonochrome = useMinimalStyle)
         val hapticsViewModel: TileHapticsViewModel? =
             if (rememberTileHaptic()) {
                 rememberViewModel(traceName = "TileHapticsViewModel") {
@@ -195,7 +197,10 @@ fun ContentScope.Tile(
             }
 
         // TODO(b/361789146): Draw the shapes instead of clipping
-        val tileShape by TileDefaults.animateTileShapeAsState(uiState)
+        val defaultTileShape by TileDefaults.animateTileShapeAsState(uiState)
+        val minimalInvert = rememberAxMinimalInvert()
+        val minimalTileShape by AxTileDefaults.animateTileShapeAsState(uiState.state, minimalInvert)
+        val tileShape = if (useMinimalStyle) minimalTileShape else defaultTileShape
         val animatedColor by animateColorAsState(colors.background, label = "QSTileBackgroundColor")
         val isDualTarget = uiState.handlesToggleClick
         val interactionSource = remember { MutableInteractionSource() }
@@ -338,7 +343,6 @@ fun ContentScope.Tile(
                                 },
                         )
                     } else {
-                        val iconShape by TileDefaults.animateIconShapeAsState(uiState)
                         val secondaryClick: (() -> Unit)? =
                             {
                                     hapticsViewModel?.setTileInteractionState(
@@ -347,24 +351,45 @@ fun ContentScope.Tile(
                                     tile.toggleClick()
                                 }
                                 .takeIf { isDualTarget }
-                        LargeTileContent(
-                            label = uiState.label,
-                            secondaryLabel = uiState.secondaryLabel,
-                            iconProvider = iconProvider,
-                            sideDrawable = uiState.sideDrawable,
-                            colors = colors,
-                            iconShape = iconShape,
-                            toggleClick = secondaryClick,
-                            onLongClick = longClick,
-                            accessibilityUiState = uiState.accessibilityUiState,
-                            squishiness = squishiness,
-                            isVisible = isVisible,
-                            textScale = { currentBounceableInfo.bounceable.textBounceScale },
-                            modifier =
-                                Modifier.largeTilePadding(
-                                    isDualTarget = uiState.handlesSettingsClick
-                                ),
-                        )
+                        if (useMinimalStyle) {
+                            val useMinimalInvert = rememberAxMinimalInvert()
+                            val iconShape by AxTileDefaults.animateIconShapeAsState(uiState.state, useMinimalInvert)
+                            AxLargeTileContent(
+                                label = uiState.label,
+                                secondaryLabel = uiState.secondaryLabel,
+                                iconProvider = iconProvider,
+                                sideDrawable = uiState.sideDrawable,
+                                colors = colors,
+                                iconShape = iconShape,
+                                tileState = uiState.state,
+                                toggleClick = secondaryClick,
+                                onLongClick = longClick,
+                                accessibilityUiState = uiState.accessibilityUiState,
+                                squishiness = squishiness,
+                                isVisible = isVisible,
+                                textScale = { contentBounceable.textBounceScale },
+                            )
+                        } else {
+                            val iconShape by TileDefaults.animateIconShapeAsState(uiState)
+                            LargeTileContent(
+                                label = uiState.label,
+                                secondaryLabel = uiState.secondaryLabel,
+                                iconProvider = iconProvider,
+                                sideDrawable = uiState.sideDrawable,
+                                colors = colors,
+                                iconShape = iconShape,
+                                toggleClick = secondaryClick,
+                                onLongClick = longClick,
+                                accessibilityUiState = uiState.accessibilityUiState,
+                                squishiness = squishiness,
+                                isVisible = isVisible,
+                                textScale = { currentBounceableInfo.bounceable.textBounceScale },
+                                modifier =
+                                    Modifier.largeTilePadding(
+                                        isDualTarget = uiState.handlesSettingsClick
+                                    ),
+                            )
+                        }
                     }
                 }
             }
@@ -542,6 +567,74 @@ object TileMotionTestKeys {
 }
 
 @Composable
+fun rememberAxTileStyle(): Boolean {
+    val context = LocalContext.current
+    val contentResolver = context.contentResolver
+
+    fun read(): Boolean {
+        return try {
+            Settings.System.getIntForUser(
+                contentResolver, Settings.System.QS_TILE_STYLE_MINIMAL, 0,
+                UserHandle.USER_CURRENT
+            ) != 0
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    var value by remember { mutableStateOf(read()) }
+
+    DisposableEffect(contentResolver) {
+        val observer = object : ContentObserver(null) {
+            override fun onChange(selfChange: Boolean) {
+                context.mainExecutor.execute { value = read() }
+            }
+        }
+        contentResolver.registerContentObserver(
+            Settings.System.getUriFor(Settings.System.QS_TILE_STYLE_MINIMAL),
+            false, observer, UserHandle.USER_ALL
+        )
+        onDispose { contentResolver.unregisterContentObserver(observer) }
+    }
+
+    return value
+}
+
+@Composable
+fun rememberAxMinimalInvert(): Boolean {
+    val context = LocalContext.current
+    val contentResolver = context.contentResolver
+
+    fun read(): Boolean {
+        return try {
+            Settings.System.getIntForUser(
+                contentResolver, Settings.System.QS_TILE_STYLE_MINIMAL_INVERT, 0,
+                UserHandle.USER_CURRENT
+            ) != 0
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    var value by remember { mutableStateOf(read()) }
+
+    DisposableEffect(contentResolver) {
+        val observer = object : ContentObserver(null) {
+            override fun onChange(selfChange: Boolean) {
+                context.mainExecutor.execute { value = read() }
+            }
+        }
+        contentResolver.registerContentObserver(
+            Settings.System.getUriFor(Settings.System.QS_TILE_STYLE_MINIMAL_INVERT),
+            false, observer, UserHandle.USER_ALL
+        )
+        onDispose { contentResolver.unregisterContentObserver(observer) }
+    }
+
+    return value
+}
+
+@Composable
 fun rememberTileShapeMode(): Int {
     val context = LocalContext.current
     val contentResolver = context.contentResolver
@@ -673,11 +766,38 @@ private object TileDefaults {
 
     @Composable
     @ReadOnlyComposable
-    fun getColorForState(uiState: TileUiState, iconOnly: Boolean): TileColors {
+    fun activeDualTargetMonochromeTileColors(): TileColors =
+        TileColors(
+            background = MaterialTheme.colorScheme.primary,
+            iconBackground = Color.Transparent,
+            label = MaterialTheme.colorScheme.onPrimary,
+            secondaryLabel = MaterialTheme.colorScheme.onPrimary,
+            icon = MaterialTheme.colorScheme.onPrimary,
+        )
+
+    @Composable
+    @ReadOnlyComposable
+    fun inactiveDualTargetMonochromeTileColors(): TileColors =
+        TileColors(
+            background = inactiveTileColors().background,
+            iconBackground = Color.Transparent,
+            label = MaterialTheme.colorScheme.onSurface,
+            secondaryLabel = MaterialTheme.colorScheme.onSurface,
+            icon = MaterialTheme.colorScheme.onSurface,
+        )
+
+    @Composable
+    @ReadOnlyComposable
+    fun getColorForState(
+        uiState: TileUiState,
+        iconOnly: Boolean,
+        forceMonochrome: Boolean = false,
+    ): TileColors {
         return when (uiState.visualState) {
             STATE_ACTIVE -> {
                 if (uiState.handlesToggleClick && !iconOnly) {
-                    activeDualTargetTileColors()
+                    if (forceMonochrome) activeDualTargetMonochromeTileColors()
+                    else activeDualTargetTileColors()
                 } else {
                     activeTileColors()
                 }
@@ -685,7 +805,8 @@ private object TileDefaults {
 
             STATE_INACTIVE -> {
                 if (uiState.handlesToggleClick && !iconOnly) {
-                    inactiveDualTargetTileColors()
+                    if (forceMonochrome) inactiveDualTargetMonochromeTileColors()
+                    else inactiveDualTargetTileColors()
                 } else {
                     inactiveTileColors()
                 }
