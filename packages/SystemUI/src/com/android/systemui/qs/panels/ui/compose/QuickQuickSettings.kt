@@ -16,6 +16,10 @@
 
 package com.android.systemui.qs.panels.ui.compose
 
+import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.padding
+import android.provider.Settings
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
@@ -48,6 +52,11 @@ fun ContentScope.QuickQuickSettings(
     val squishiness by viewModel.squishinessViewModel.squishiness.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
 
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val useModifiedSpacing = remember {
+        Settings.System.getInt(context.contentResolver, Settings.System.QS_USE_MODIFIED_TILE_SPACING, 0) == 1
+    }
+
     Box(modifier = modifier) {
         GridAnchor()
 
@@ -56,10 +65,19 @@ fun ContentScope.QuickQuickSettings(
         val spans by remember(sizedTiles) { derivedStateOf { sizedTiles.fastMap { it.width } } }
         VerticalSpannedGrid(
             columns = columns,
-            columnSpacing = dimensionResource(R.dimen.qs_tile_margin_horizontal),
-            rowSpacing = dimensionResource(R.dimen.qs_tile_margin_vertical),
+            columnSpacing = if (useModifiedSpacing) {
+                CommonTileDefaults.TileColumnSpacing
+            } else {
+                dimensionResource(R.dimen.qs_tile_margin_horizontal)
+            },
+            rowSpacing = if (useModifiedSpacing) {
+                CommonTileDefaults.TileRowSpacing
+            } else {
+                dimensionResource(R.dimen.qs_tile_margin_vertical)
+            },
             spans = spans,
-            modifier = Modifier.sysuiResTag("qqs_tile_layout"),
+            modifier = Modifier.sysuiResTag("qqs_tile_layout")
+                    .then(if (useModifiedSpacing) Modifier.padding(horizontal = 10.dp) else Modifier),
             keys = { sizedTiles[it].tile.spec },
         ) { spanIndex, column, isFirstInColumn, isLastInColumn ->
             val it = sizedTiles[spanIndex]
