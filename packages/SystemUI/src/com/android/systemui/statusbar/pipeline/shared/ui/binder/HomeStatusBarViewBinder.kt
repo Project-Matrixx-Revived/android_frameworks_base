@@ -550,7 +550,10 @@ class HomeStatusBarViewBinderImpl @Inject constructor() : HomeStatusBarViewBinde
                 R.drawable.sb_date_bg7, R.drawable.sb_date_bg8, R.drawable.sb_date_bg9,
                 R.drawable.sb_date_bg10, R.drawable.sb_date_bg11, R.drawable.sb_date_bg12,
             )
-            if (style < 1 || style > backgrounds.size) return
+            if (style < 1 || style > backgrounds.size) {
+                clock.setStaticColor(false)
+                return
+            }
             val tb = context.resources.getDimensionPixelSize(R.dimen.status_bar_clock_chip_tb_padding)
             val lr = context.resources.getDimensionPixelSize(R.dimen.status_bar_clock_chip_lr_padding)
             clock.setBackgroundResource(backgrounds[style - 1])
@@ -559,7 +562,10 @@ class HomeStatusBarViewBinderImpl @Inject constructor() : HomeStatusBarViewBinde
             // White text on filled chips; styles 2 and 8 are outline-only,
             // so leave their colour to the normal dark/light icon tint
             if (style != 2 && style != 8) {
+                clock.setStaticColor(true)
                 clock.setTextColor(Color.WHITE)
+            } else {
+                clock.setStaticColor(false)
             }
         }
 
