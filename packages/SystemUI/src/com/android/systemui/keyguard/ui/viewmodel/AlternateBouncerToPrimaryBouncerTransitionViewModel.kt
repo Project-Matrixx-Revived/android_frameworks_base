@@ -92,9 +92,9 @@ constructor(
             alphaFlow
         }
 
-    /** User-set blur strength (Settings > system_blur_radius), defaults to 70px */
+    /** User-set blur strength (Settings > system_blur_radius), defaults to 34px */
     val maxBlurRadius: Float
-        get() = secureSettings.getFloat("system_blur_radius", 70f)
+        get() = secureSettings.getFloat("system_blur_radius", 34f)
 
     override val notificationBlurRadius: Flow<Float> =
         if (Flags.bouncerUiRevamp()) {
