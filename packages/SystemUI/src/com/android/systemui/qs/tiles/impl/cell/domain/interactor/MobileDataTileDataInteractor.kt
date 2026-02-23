@@ -19,6 +19,7 @@ package com.android.systemui.qs.tiles.impl.cell.domain.interactor
 import android.annotation.StringRes
 import android.content.Context
 import android.os.UserHandle
+import android.telephony.TelephonyManager
 import android.text.Html
 import com.android.systemui.common.shared.model.ContentDescription.Companion.loadContentDescription
 import com.android.systemui.dagger.qualifiers.Application
@@ -207,7 +208,13 @@ constructor(
         return flowOf(isTileSupported() && user.identifier == userRepository.mainUserId)
     }
 
+    fun isVoiceCapable(): Boolean {
+        val telephony = context.getSystemService(Context.TELEPHONY_SERVICE) as? TelephonyManager
+        return telephony?.isVoiceCapable == true
+    }
+
     fun isTileSupported(): Boolean {
-        return QsSplitInternetTile.isEnabled && connectivityConstants.hasDataCapabilities
+        return isVoiceCapable() && QsSplitInternetTile.isEnabled &&
+            connectivityConstants.hasDataCapabilities
     }
 }
