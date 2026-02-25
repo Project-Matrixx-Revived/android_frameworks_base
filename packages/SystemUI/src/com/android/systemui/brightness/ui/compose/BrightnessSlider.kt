@@ -72,11 +72,16 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.painter.BitmapPainter
@@ -156,6 +161,8 @@ fun BrightnessSlider(
     var useAxStyle by remember { mutableStateOf(readUseAxStyle(cr)) }
 
     val trackCornerDp = sliderTrackCorner(rememberSliderShapeMode())
+
+    val brightnessGradient = brightnessSliderGradient()
 
     var value by remember(gammaValue) { mutableIntStateOf(gammaValue) }
     val animatedValue by
@@ -308,6 +315,38 @@ fun BrightnessSlider(
                     .sliderPercentage {
                         (value - valueRange.first).toFloat() / (valueRange.last - valueRange.first)
                     }
+                    .then(
+                        if (brightnessGradient != null) {
+                            // Draw gradient over the active portion of the AX style track
+                            Modifier.drawWithContent {
+                                drawContent()
+                                val fraction = (value - valueRange.first).toFloat() / (valueRange.last - valueRange.first)
+                                val activeEnd = (size.width * fraction).coerceAtLeast(0f)
+                                if (activeEnd > 0f) {
+                                    val cornerRadius = CornerRadius(28.dp.toPx())
+                                    val clipPath = Path().apply {
+                                        addRoundRect(
+                                            RoundRect(
+                                                left = 0f,
+                                                top = 0f,
+                                                right = activeEnd.coerceAtMost(size.width),
+                                                bottom = size.height,
+                                                radiusX = cornerRadius.x,
+                                                radiusY = cornerRadius.y,
+                                            )
+                                        )
+                                    }
+                                    clipPath(clipPath) {
+                                        drawRect(
+                                            brush = brightnessGradient.brush,
+                                            topLeft = Offset.Zero,
+                                            size = Size(activeEnd.coerceAtMost(size.width), size.height)
+                                        )
+                                    }
+                                }
+                            }
+                        } else Modifier
+                    )
                     .thenIf(isRestricted) {
                         Modifier.clickable {
                             if (restriction is PolicyRestriction.Restricted) {
@@ -329,6 +368,15 @@ fun BrightnessSlider(
                     .align(Alignment.CenterStart)
                     .size(axIconSize)
                     .clip(CircleShape)
+                    .then(
+                        if (brightnessGradient != null) {
+                            // Draw gradient brush over the thumb circle
+                            Modifier.drawWithContent {
+                                drawContent()
+                                drawRect(brush = brightnessGradient.brush)
+                            }
+                        } else Modifier
+                    )
                     .pointerInput(Unit) {
                         detectTapGestures {
                             iconTapScope.launch { onIconClick() }
@@ -508,6 +556,14 @@ private fun sliderTrackCorner(shapeMode: Int): Dp =
         else -> SliderTrackRoundedCorner
     }
 
+fun Outline.asPath(): Path {
+    return when (this) {
+        is Outline.Generic -> path
+        is Outline.Rounded -> Path().apply { addRoundRect(roundRect) }
+        is Outline.Rectangle -> Path().apply { addRect(rect) }
+    }
+}
+
 @Composable
 fun rememberSliderShapeMode(): Int {
     val context = LocalContext.current
@@ -536,6 +592,54 @@ fun rememberSliderShapeMode(): Int {
         onDispose { contentResolver.unregisterContentObserver(observer) }
     }
     return shapeMode
+}
+
+private data class BrightnessGradient(
+    val brush: Brush,
+)
+
+@Composable
+private fun rememberSliderGradient(): Boolean {
+    val context = LocalContext.current
+    val contentResolver = context.contentResolver
+
+    fun readEnabled(): Boolean {
+        return try {
+            Settings.System.getIntForUser(
+                contentResolver, Settings.System.QS_BRIGHTNESS_SLIDER_GRADIENT, 0,
+                UserHandle.USER_CURRENT
+            ) != 0
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    var enabled by remember { mutableStateOf(readEnabled()) }
+
+    DisposableEffect(contentResolver) {
+        val observer = object : ContentObserver(null) {
+            override fun onChange(selfChange: Boolean) {
+                enabled = readEnabled()
+            }
+        }
+        contentResolver.registerContentObserver(
+            Settings.System.getUriFor(Settings.System.QS_BRIGHTNESS_SLIDER_GRADIENT),
+            false, observer, UserHandle.USER_ALL
+        )
+        onDispose { contentResolver.unregisterContentObserver(observer) }
+    }
+
+    return enabled
+}
+
+@Composable
+private fun brightnessSliderGradient(): BrightnessGradient? {
+    if (!rememberSliderGradient()) return null
+    return BrightnessGradient(
+        brush = Brush.horizontalGradient(
+            listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.secondary)
+        )
+    )
 }
 
 private fun Modifier.sliderBackground(
