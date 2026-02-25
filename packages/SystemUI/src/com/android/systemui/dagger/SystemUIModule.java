@@ -109,6 +109,7 @@ import com.android.systemui.navigationbar.NavigationBarComponent;
 import com.android.systemui.navigationbar.gestural.dagger.GestureModule;
 import com.android.systemui.notetask.NoteTaskModule;
 import com.android.systemui.people.PeopleModule;
+import com.android.systemui.cutoutprogress.dagger.CutoutProgressModule;
 import com.android.systemui.personalcontext.dagger.PersonalContextModule;
 import com.android.systemui.personalcontext.dagger.PersonalContextModuleCompat;
 import com.android.systemui.plugins.BcSmartspaceConfigPlugin;
@@ -336,6 +337,7 @@ import kotlinx.coroutines.CoroutineScope;
         LowLightModule.class,
         LowLightClockModule.class,
         PerDisplayRepositoriesModule.class,
+        CutoutProgressModule.class,
         InputDeviceModule.class,
 },
         subcomponents = {
