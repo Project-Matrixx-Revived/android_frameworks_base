@@ -268,7 +268,7 @@ public final class MediaSession {
                         .getDimensionPixelSize(
                                 com.android.internal.R.dimen.config_mediaMetadataBitmapMaxSize);
         // Cap album art size so huge bitmaps don't hurt performance on high-dpi devices
-        mMaxBitmapSize = Math.min(bitmapSize, 500);
+        mMaxBitmapSize = Math.min(bitmapSize, 460);
         mCbStub = new CallbackStub(this);
         MediaSessionManager manager =
                 (MediaSessionManager) context.getSystemService(Context.MEDIA_SESSION_SERVICE);
