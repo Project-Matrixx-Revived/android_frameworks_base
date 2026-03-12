@@ -15320,39 +15320,30 @@ public final class Settings {
         public static final String SHADE_COLOR_STYLE = "shade_color_style";
 
         /**
-         * Whether to use PixelProps spoof for google apps
+         * Per-apps device spoofing
          * @hide
          */
         @Readable
-        public static final String PI_PP_SPOOF = "pi_pp_spoof";
+        public static final String PER_APPS_DEVICE_SPOOF = "per_apps_device_spoof";
 
         /**
-         * Whether to use Tensor spoof for google apps
+         * Custom device spoof profiles for per-app spoofing
          * @hide
          */
         @Readable
-        public static final String PI_TENSOR_SPOOF = "pi_tensor_spoof";
+        public static final String CUSTOM_SPOOF_PROFILES = "custom_spoof_profiles";
 
         /**
-         * Whether to use PIF spoof for Play store
          * @hide
          */
         @Readable
-        public static final String PI_VENDING_SPOOF = "pi_vending_spoof";
+        public static final String PER_APPS_DEVICE_SPOOF_ENABLED = "per_apps_device_spoof_enabled";
 
         /**
-         * Whether to use spoof for photos
          * @hide
          */
         @Readable
-        public static final String PI_PHOTOS_SPOOF = "pi_photos_spoof";
-
-        /**
-         * Whether to use spoof for snapchat
-         * @hide
-         */
-        @Readable
-        public static final String PI_SNAPCHAT_SPOOF = "pi_snapchat_spoof";
+        public static final String PER_APPS_DEVICE_SPOOF_CACHE = "per_apps_device_spoof_cache";
 
         /**
          * Keys we no longer back up under the current schema, but want to continue to
