@@ -18,8 +18,10 @@ package com.android.systemui.qs
 
 import android.content.ComponentName
 import android.content.Context
+import android.content.res.ThemeEngine
 import androidx.annotation.GuardedBy
 import com.android.app.tracing.coroutines.launchTraced as launch
+import com.android.systemui.statusbar.connectivity.ThemeIconController
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.dump.DumpManager
@@ -53,7 +55,7 @@ constructor(
     private val tileServiceRequestControllerBuilder: TileServiceRequestController.Builder,
     @Application private val scope: CoroutineScope,
     dumpManager: DumpManager,
-) : QSHost {
+) : QSHost, ThemeEngine.ThemeChangeListener {
 
     companion object {
         private const val TAG = "QSTileHost"
@@ -65,6 +67,11 @@ constructor(
         scope.launch { tileServiceRequestControllerBuilder.create(this@QSHostAdapter).init() }
         // Redirect dump to the correct host (needed for CTS tests)
         dumpManager.registerCriticalDumpable(TAG, interactor)
+        ThemeEngine.getInstance(context)?.addThemeChangeListener(this)
+    }
+
+    override fun onThemeChanged(category: String?) {
+        ThemeIconController.onThemeChanged(interactor.currentQSTiles)
     }
 
     override fun getTiles(): Collection<QSTile> {
