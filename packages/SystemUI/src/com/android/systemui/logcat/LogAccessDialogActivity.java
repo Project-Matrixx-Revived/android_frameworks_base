@@ -140,6 +140,7 @@ public class LogAccessDialogActivity extends Activity implements
 
     @Override
     protected void onDestroy() {
+        mHandler.removeMessages(MSG_DISMISS_DIALOG);
         if (mAlert != null && mAlert.isShowing()) {
             mAlert.dismiss();
         }
