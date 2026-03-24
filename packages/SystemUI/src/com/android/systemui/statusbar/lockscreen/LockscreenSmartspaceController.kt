@@ -31,6 +31,7 @@ import android.graphics.Rect
 import android.net.Uri
 import android.os.Handler
 import android.os.UserHandle
+import android.provider.Settings
 import android.provider.Settings.Secure.LOCK_SCREEN_ALLOW_PRIVATE_NOTIFICATIONS
 import android.provider.Settings.Secure.LOCK_SCREEN_SHOW_NOTIFICATIONS
 import android.provider.Settings.Secure.LOCK_SCREEN_WEATHER_ENABLED
@@ -331,12 +332,20 @@ constructor(
 
     val isEnabled: Boolean = plugin != null
 
+    val isCustomClockEnabled: Boolean
+        get() {
+            val customClock =
+                secureSettings.getIntForUser(Settings.Secure.LOCK_SCREEN_CUSTOM_CLOCK_STYLE, 0, userTracker.userId) !=
+                    0
+            return customClock
+        }
+
     val isWeatherEnabled: Boolean
         get() {
             val showWeather =
                 secureSettings.getIntForUser(LOCK_SCREEN_WEATHER_ENABLED, 1, userTracker.userId) ==
                     1
-            return showWeather
+            return showWeather && !isCustomClockEnabled
         }
 
     private fun updateBypassEnabled() {
