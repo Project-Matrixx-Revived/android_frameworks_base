@@ -980,6 +980,12 @@ fun rememberQSTileIconShapeKey(): String {
     return value
 }
 
+@Composable
+internal fun rememberQsTileBackgroundBrush(): Brush? {
+    val enabled = rememberQsGradient()
+    return TileDefaults.qsTileBackgroundBrush(enabled)
+}
+
 private object TileDefaults {
     /** An active tile uses the active color as background */
     @Composable
