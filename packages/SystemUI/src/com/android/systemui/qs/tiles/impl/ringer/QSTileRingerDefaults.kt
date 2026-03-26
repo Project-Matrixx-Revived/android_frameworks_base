@@ -15,6 +15,8 @@
  */
 package com.android.systemui.qs.tiles.impl.ringer
 
+import com.android.systemui.qs.panels.ui.compose.infinitegrid.rememberQsTileBackgroundBrush
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.MaterialTheme
@@ -28,6 +30,9 @@ class QSTileRingerTheme(
 ) : RingerSliderTheme {
     override val activeBg: Color
         @Composable get() = MaterialTheme.colorScheme.primary
+
+    override val activeBgBrush: Brush?
+        @Composable get() = rememberQsTileBackgroundBrush()
     
     override val neutralBg: Color
         @Composable get() = LocalAndroidColorScheme.current.surfaceEffect1
