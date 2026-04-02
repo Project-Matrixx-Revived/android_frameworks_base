@@ -801,15 +801,10 @@ public class ApplicationPackageManager extends PackageManager {
             final List<FeatureInfo> list = new ArrayList<>(parceledList.getList());
 
             // Inject Tensor features when toggle is enabled
-            final String callingPkg = ActivityThread.currentPackageName();
-            final Set<String> targets = sTensorTargets;
-            final boolean forceTensor = !IS_TENSOR_DEVICE
-                    && sTensorGlobalEnabled
-                    && callingPkg != null
-                    && targets != null
-                    && targets.contains(callingPkg);
+            final boolean forceTensor = SystemProperties.getBoolean(
+                    "persist.sys.pp.tensor", false);
 
-            if (forceTensor) {
+            if (forceTensor && !IS_TENSOR_DEVICE) {
                 for (String feature : FEATURES_TENSOR) {
                     boolean exists = false;
 
