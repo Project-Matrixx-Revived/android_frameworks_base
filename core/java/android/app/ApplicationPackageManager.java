@@ -949,7 +949,7 @@ public class ApplicationPackageManager extends PackageManager {
                 "com.google.android.apps.pixel.creativeassistant"
         );
 
-        final String device = SystemProperties.get("ro.matrixx.device");
+        final String device = SystemProperties.get("ro.evolution.device");
         IS_TENSOR_DEVICE = TENSOR_CODENAMES.contains(device);
     }
 
@@ -959,9 +959,8 @@ public class ApplicationPackageManager extends PackageManager {
         final String pkg = ActivityThread.currentPackageName();
 
         if (name != null && pkg != null && PRIV_PKGS.contains(pkg)) {
-            final boolean photosSpoof = !Process.isIsolated()
-                && "com.google.android.apps.photos".equals(pkg)
-                && sPhotosSpoofEnabled;
+            final boolean photosSpoof = "com.google.android.apps.photos".equals(pkg)
+                && SystemProperties.getBoolean("persist.sys.pp.photos", true);
             if (photosSpoof) {
                 if (FEATURES_PIXEL.contains(name)) return false;
                 if (FEATURES_PIXEL_OTHERS.contains(name)) return true;
@@ -976,21 +975,21 @@ public class ApplicationPackageManager extends PackageManager {
         }
 
         if (name != null && FEATURES_TENSOR.contains(name)) {
+            final boolean forceTensor = SystemProperties.getBoolean(
+                "persist.sys.pp.tensor", false);
+
             // Do not interfere with real Tensor devices
             if (IS_TENSOR_DEVICE) {
                 return mHasSystemFeatureCache.query(
                         new HasSystemFeatureQuery(name, version));
             }
 
-            // Check cached tensor targets — populated once and refreshed via ContentObserver
-            final Set<String> targets = sTensorTargets;
-            if (sTensorGlobalEnabled
-                    && pkg != null
-                    && targets != null
-                    && targets.contains(pkg)) {
+            // Only override if user explicitly enabled the toggle
+            if (forceTensor) {
                 return true;
             }
 
+            // Otherwise, behave like stock
             return mHasSystemFeatureCache.query(
                     new HasSystemFeatureQuery(name, version));
         }
