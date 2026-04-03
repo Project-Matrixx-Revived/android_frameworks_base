@@ -492,6 +492,8 @@ constructor(
                 if (showing) {
                     bouncerMessage
                 } else {
+                    // cancel countdown timer when bouncer is hidden (unlock or dismiss)
+                    countDownTimerUtil.cancelTimer()
                     null
                 }
             }
