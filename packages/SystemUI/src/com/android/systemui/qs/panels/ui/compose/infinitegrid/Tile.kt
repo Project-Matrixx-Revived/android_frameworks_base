@@ -166,10 +166,12 @@ fun ContentScope.Tile(
         val classicStyle = rememberQSPanelStyle()
         val iconShapeKey = rememberQSTileIconShapeKey()
         val labelHide = classicStyle && rememberQSTileLabelHide()
-        val tileHeight = if (!classicStyle || labelHide) {
-            CommonTileDefaults.TileHeight
-        } else {
-            CommonTileDefaults.TileHeight + 8.dp
+        val tileHeight = remember(classicStyle, labelHide) {
+            if (!classicStyle || labelHide) {
+                CommonTileDefaults.TileHeight
+            } else {
+                CommonTileDefaults.TileHeight + 8.dp
+            }
         }
 
         // Sound tile in large mode is replaced by the ringer mode slider
@@ -881,9 +883,7 @@ fun rememberQSPanelStyle(): Boolean {
     DisposableEffect(contentResolver) {
         val observer = object : ContentObserver(null) {
             override fun onChange(selfChange: Boolean) {
-                context.mainExecutor.execute {
-                    classicStyleEnabled = readPanelStyleEnabled()
-                }
+                classicStyleEnabled = readPanelStyleEnabled()
             }
         }
 
