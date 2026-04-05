@@ -608,6 +608,7 @@ data class TileColors(
     val secondaryLabel: Color,
     val icon: Color,
     val iconBackgroundGradient: Brush? = null,
+    val outline: Color = Color.Unspecified,
 )
 
 @VisibleForTesting
@@ -999,6 +1000,7 @@ private object TileDefaults {
             label = MaterialTheme.colorScheme.onPrimary,
             secondaryLabel = MaterialTheme.colorScheme.onPrimary,
             icon = MaterialTheme.colorScheme.onPrimary,
+            outline = MaterialTheme.colorScheme.primary,
             iconBackgroundGradient = gradient,
         )
     }
@@ -1017,6 +1019,8 @@ private object TileDefaults {
                 label = MaterialTheme.colorScheme.onPrimary,
                 secondaryLabel = MaterialTheme.colorScheme.onPrimary,
                 icon = MaterialTheme.colorScheme.onPrimary,
+                outline = MaterialTheme.colorScheme.primary,
+
             )
         } else TileColors(
             background = LocalAndroidColorScheme.current.surfaceEffect1,
@@ -1024,6 +1028,7 @@ private object TileDefaults {
             label = MaterialTheme.colorScheme.onSurface,
             secondaryLabel = MaterialTheme.colorScheme.onSurface,
             icon = MaterialTheme.colorScheme.onPrimary,
+            outline = MaterialTheme.colorScheme.primary,
             iconBackgroundGradient = gradient,
         )
     }
@@ -1040,6 +1045,8 @@ private object TileDefaults {
             label = MaterialTheme.colorScheme.onSurface,
             secondaryLabel = MaterialTheme.colorScheme.onSurface,
             icon = MaterialTheme.colorScheme.onSurface,
+            outline = MaterialTheme.colorScheme.primary,
+
         )
 
     @Composable
@@ -1051,6 +1058,8 @@ private object TileDefaults {
             label = MaterialTheme.colorScheme.onSurface,
             secondaryLabel = MaterialTheme.colorScheme.onSurface,
             icon = MaterialTheme.colorScheme.onSurface,
+            outline = MaterialTheme.colorScheme.primary,
+
         )
 
     @Composable
@@ -1064,6 +1073,8 @@ private object TileDefaults {
             label = onSurfaceVariantColor,
             secondaryLabel = onSurfaceVariantColor,
             icon = onSurfaceVariantColor,
+            outline = onSurfaceVariantColor,
+
         )
     }
 
@@ -1076,6 +1087,8 @@ private object TileDefaults {
             label = MaterialTheme.colorScheme.onPrimary,
             secondaryLabel = MaterialTheme.colorScheme.onPrimary,
             icon = MaterialTheme.colorScheme.onPrimary,
+            outline = MaterialTheme.colorScheme.primary,
+
         )
 
     @Composable
@@ -1087,6 +1100,8 @@ private object TileDefaults {
             label = MaterialTheme.colorScheme.onSurface,
             secondaryLabel = MaterialTheme.colorScheme.onSurface,
             icon = MaterialTheme.colorScheme.onSurface,
+            outline = MaterialTheme.colorScheme.primary,
+
         )
 
     @Composable
