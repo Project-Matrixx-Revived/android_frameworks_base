@@ -1364,8 +1364,7 @@ public class Instrumentation {
             ClassNotFoundException {
         Application app = getFactory(context.getPackageName())
                 .instantiateApplication(cl, className);
-app.attach(context);
-        AttestationHooks.setProps(context);
+        app.attach(context);
         PixelPropsUtils.setProps(context);
         PerAppsPropsUtils.setProps(context);
         return app;
@@ -1386,7 +1385,6 @@ app.attach(context);
             ClassNotFoundException {
         Application app = (Application)clazz.newInstance();
         app.attach(context);
-        AttestationHooks.setProps(context);
         PixelPropsUtils.setProps(context);
         PerAppsPropsUtils.setProps(context);
         return app;

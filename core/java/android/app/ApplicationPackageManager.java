@@ -216,7 +216,7 @@ public class ApplicationPackageManager extends PackageManager {
 
     private final boolean mUseSystemFeaturesCache;
 
-    // Spoof setting caches — refreshed by ContentObserver, avoids per-call Settings reads
+    // Spoof setting caches -  refreshed by ContentObserver, avoids per-call Settings reads
     private static volatile boolean sTensorGlobalEnabled = false;
     private static volatile Set<String> sTensorTargets = null;
     private static volatile boolean sPhotosSpoofEnabled = true;
@@ -801,10 +801,15 @@ public class ApplicationPackageManager extends PackageManager {
             final List<FeatureInfo> list = new ArrayList<>(parceledList.getList());
 
             // Inject Tensor features when toggle is enabled
-            final boolean forceTensor = !Process.isIsolated() && Settings.Secure.getInt(
-                    mContext.getContentResolver(), Settings.Secure.PI_TENSOR_SPOOF, 0) == 1;
+            final String callingPkg = ActivityThread.currentPackageName();
+            final Set<String> targets = sTensorTargets;
+            final boolean forceTensor = !IS_TENSOR_DEVICE
+                    && sTensorGlobalEnabled
+                    && callingPkg != null
+                    && targets != null
+                    && targets.contains(callingPkg);
 
-            if (forceTensor && !IS_TENSOR_DEVICE) {
+            if (forceTensor) {
                 for (String feature : FEATURES_TENSOR) {
                     boolean exists = false;
 
@@ -956,8 +961,7 @@ public class ApplicationPackageManager extends PackageManager {
         if (name != null && pkg != null && PRIV_PKGS.contains(pkg)) {
             final boolean photosSpoof = !Process.isIsolated()
                 && "com.google.android.apps.photos".equals(pkg)
-                && (Settings.Secure.getInt(mContext.getContentResolver(),
-                Settings.Secure.PI_PHOTOS_SPOOF, 1) == 1);
+                && sPhotosSpoofEnabled;
             if (photosSpoof) {
                 if (FEATURES_PIXEL.contains(name)) return false;
                 if (FEATURES_PIXEL_OTHERS.contains(name)) return true;
@@ -972,21 +976,21 @@ public class ApplicationPackageManager extends PackageManager {
         }
 
         if (name != null && FEATURES_TENSOR.contains(name)) {
-            final boolean forceTensor = !Process.isIsolated() && Settings.Secure.getInt(
-                    mContext.getContentResolver(), Settings.Secure.PI_TENSOR_SPOOF, 0) == 1;
-
             // Do not interfere with real Tensor devices
             if (IS_TENSOR_DEVICE) {
                 return mHasSystemFeatureCache.query(
                         new HasSystemFeatureQuery(name, version));
             }
 
-            // Only override if user explicitly enabled the toggle
-            if (forceTensor) {
+            // Check cached tensor targets — populated once and refreshed via ContentObserver
+            final Set<String> targets = sTensorTargets;
+            if (sTensorGlobalEnabled
+                    && pkg != null
+                    && targets != null
+                    && targets.contains(pkg)) {
                 return true;
             }
 
-            // Otherwise, behave like stock
             return mHasSystemFeatureCache.query(
                     new HasSystemFeatureQuery(name, version));
         }
