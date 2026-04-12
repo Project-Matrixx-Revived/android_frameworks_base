@@ -42,8 +42,18 @@ constructor(
 
     private val tileModels by tilesInteractor.currentTiles.hydratedStateOf()
 
+    private var cachedTileModels: Any? = null
+    private var cachedTileViewModels: List<TileViewModel> = emptyList()
+
     val tileViewModels: List<TileViewModel>
-        get() = tileModels.map { TileViewModel(it.tile, it.spec, it.expandable) }
+        get() {
+            val current = tileModels
+            if (current !== cachedTileModels) {
+                cachedTileModels = current
+                cachedTileViewModels = current.map { TileViewModel(it.tile, it.spec, it.expandable) }
+            }
+            return cachedTileViewModels
+        }
 
     @AssistedFactory
     interface Factory {
