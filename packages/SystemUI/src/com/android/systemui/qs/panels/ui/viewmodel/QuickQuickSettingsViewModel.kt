@@ -73,9 +73,17 @@ constructor(
 
     private val currentTiles by tilesInteractor.currentTiles.hydratedStateOf()
 
+    private var cachedCurrentTiles: Any? = null
+    private var cachedTileVMs: Map<TileSpec, TileViewModel> = emptyMap()
+
     val tileViewModels by derivedStateOf {
-        currentTiles
-            .map { SizedTileImpl(TileViewModel(it.tile, it.spec, it.expandable), it.spec.width()) }
+        val tiles = currentTiles
+        if (tiles !== cachedCurrentTiles) {
+            cachedCurrentTiles = tiles
+            cachedTileVMs = tiles.associate { it.spec to TileViewModel(it.tile, it.spec, it.expandable) }
+        }
+        tiles
+            .map { SizedTileImpl(cachedTileVMs[it.spec]!!, it.spec.width()) }
             .let { splitInRowsSequence(it, columns).take(rows).toList().flatten() }
     }
 
