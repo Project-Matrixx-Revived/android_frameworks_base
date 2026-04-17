@@ -24,6 +24,8 @@ import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.os.SystemProperties
+import android.os.UserHandle
+import android.provider.Settings
 import android.view.Gravity
 import android.view.Surface
 import android.view.View
@@ -178,11 +180,23 @@ constructor(
     }
 
     fun startRipple() {
+        if (!isChargingAnimationSettingEnabled()) {
+            return
+        }
         if (context.resources.getBoolean(R.bool.config_useCustomChargingAnim)) {
             startCustomRipple()
         } else {
             startAospRipple()
         }
+    }
+
+    private fun isChargingAnimationSettingEnabled(): Boolean {
+        return Settings.System.getIntForUser(
+            context.contentResolver,
+            Settings.System.CHARGING_ANIMATION,
+            1,
+            UserHandle.USER_CURRENT
+        ) == 1
     }
 
     private fun startAospRipple() {
