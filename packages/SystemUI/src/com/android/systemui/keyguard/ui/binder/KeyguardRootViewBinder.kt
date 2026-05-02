@@ -144,17 +144,11 @@ object KeyguardRootViewBinder {
                                 if (!isFpHapticEnabled(view.context, Settings.System.FP_SUCCESS_VIBRATE)) {
                                     return@collect
                                 }
-                                if (msdlFeedback() && msdlPlayer != null) {
-                                    msdlPlayer.playToken(
-                                        MSDLToken.UNLOCK,
-                                        authInteractionProperties,
-                                    )
-                                } else {
-                                    vibratorHelper.performHapticFeedback(
-                                        view,
-                                        HapticFeedbackConstants.BIOMETRIC_CONFIRM,
-                                    )
-                                }
+                                vibratorHelper.performHapticFeedback(
+                                    view,
+                                    HapticFeedbackConstants.BIOMETRIC_CONFIRM,
+                                    HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING
+                                )
                             }
                         }
 
@@ -163,17 +157,11 @@ object KeyguardRootViewBinder {
                                 if (!isFpHapticEnabled(view.context, Settings.System.FP_ERROR_VIBRATE)) {
                                     return@collect
                                 }
-                                if (msdlFeedback() && msdlPlayer != null) {
-                                    msdlPlayer.playToken(
-                                        MSDLToken.FAILURE,
-                                        authInteractionProperties,
-                                    )
-                                } else {
-                                    vibratorHelper.performHapticFeedback(
-                                        view,
-                                        HapticFeedbackConstants.BIOMETRIC_REJECT,
-                                    )
-                                }
+                                vibratorHelper.performHapticFeedback(
+                                    view,
+                                    HapticFeedbackConstants.BIOMETRIC_REJECT,
+                                    HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING
+                                )
                             }
                         }
                     }
