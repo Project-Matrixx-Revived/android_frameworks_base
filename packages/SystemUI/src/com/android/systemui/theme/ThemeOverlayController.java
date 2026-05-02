@@ -163,7 +163,7 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
     // UI contrast as reported by UiModeManager
     private double mContrast = 0.0;
     private double mChromaBoost = 0.0;
-    private boolean mIsFidelityEnabled = true;
+    private boolean mIsFidelityEnabled = false;
     // Theme variant: Vibrant, Tonal, Expressive, etc
     @VisibleForTesting
     @ThemeStyle.Type
@@ -725,7 +725,7 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
                 JSONObject object = new JSONObject(overlayPackageJson);
                 mContrast = object.optDouble("_contrast_level", 0.0);
                 mChromaBoost = object.optDouble("_chroma_boost", 0.0);
-                mIsFidelityEnabled = object.optBoolean("_fidelity_enabled", true);
+                mIsFidelityEnabled = object.optBoolean("_fidelity_enabled", false);
             } catch (JSONException e) {
                 Log.w(TAG, "Failed to parse custom theme settings.", e);
             }
