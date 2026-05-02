@@ -16,6 +16,7 @@
 
 package com.android.systemui.shade
 
+import com.android.systemui.power.domain.interactor.PowerInteractor
 import android.content.Context
 import android.database.ContentObserver
 import android.os.PowerManager
@@ -37,6 +38,7 @@ class QQSGestureListener @Inject constructor(
         private val powerManager: PowerManager,
         private val statusBarStateController: StatusBarStateController,
         private val centralSurfaces: CentralSurfaces,
+        private val powerInteractor: PowerInteractor,
 ) : GestureDetector.SimpleOnGestureListener() {
 
     private var doubleTapToSleepEnabled = false
@@ -80,7 +82,9 @@ class QQSGestureListener @Inject constructor(
                         !centralSurfaces.isBouncerShowing()) &&
                 !falsingManager.isFalseDoubleTap
         ) {
-            powerManager.goToSleep(e.getEventTime())
+            powerInteractor.setLastTouchToSleepPosition(e.x, e.y)
+            powerManager.goToSleep(e.eventTime,
+                PowerManager.GO_TO_SLEEP_REASON_TOUCH, 0)
             return true
         } else if (!statusBarStateController.isDozing &&
             lockscreenDT2SEnabled &&
