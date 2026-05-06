@@ -31,6 +31,7 @@ import static com.android.server.wallpaper.WallpaperUtils.getWallpaperDir;
 import android.annotation.NonNull;
 import android.app.WallpaperManager;
 import android.content.Context;
+import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.ImageDecoder;
@@ -44,6 +45,7 @@ import android.util.SparseArray;
 import android.view.DisplayInfo;
 import android.view.View;
 
+import com.android.internal.R;
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.server.utils.TimingsTraceAndSlog;
 
@@ -95,9 +97,12 @@ public class WallpaperCropper {
 
     private final WallpaperDefaultDisplayInfo mDefaultDisplayInfo;
 
-    WallpaperCropper(WallpaperDisplayHelper wallpaperDisplayHelper) {
+    private final float mMaxWallpaperScale;
+
+    WallpaperCropper(WallpaperDisplayHelper wallpaperDisplayHelper, Resources resources) {
         mWallpaperDisplayHelper = wallpaperDisplayHelper;
         mDefaultDisplayInfo = mWallpaperDisplayHelper.getDefaultDisplayInfo();
+        mMaxWallpaperScale = Math.max(1f, resources.getFloat(R.dimen.config_wallpaperMaxScale));
     }
 
     /**
@@ -674,8 +679,9 @@ public class WallpaperCropper {
                     GLHelper.getMaxTextureSize());
             float minimumSampleSize = Math.max(1f, Math.max(
                     (float) cropHint.height() / maxCropSize,
-                    (float) cropHint.width()) / maxCropSize);
-            sampleSize = Math.max(sampleSize, minimumSampleSize);
+                    (float) cropHint.width() / maxCropSize));
+            float runtimeSampleSize = getMaxZoomCropSampleSize(cropHint);
+            sampleSize = Math.max(sampleSize, Math.max(minimumSampleSize, runtimeSampleSize));
             needScale = sampleSize > 1f;
 
             if (DEBUG_CROP) {
@@ -808,6 +814,29 @@ public class WallpaperCropper {
                 Slog.v(TAG, "restorecon() of crop file returned " + didRestorecon);
             }
         }
+    }
+
+    private float getMaxZoomCropSampleSize(Rect cropHint) {
+        int maxDisplayWidth = 0;
+        int maxDisplayHeight = 0;
+        SparseArray<Point> displaySizes = mWallpaperDisplayHelper.getDefaultDisplaySizes();
+        for (int i = 0; i < displaySizes.size(); i++) {
+            Point size = displaySizes.valueAt(i);
+            maxDisplayWidth = Math.max(maxDisplayWidth, size.x);
+            maxDisplayHeight = Math.max(maxDisplayHeight, size.y);
+        }
+
+        if (maxDisplayWidth <= 0 || maxDisplayHeight <= 0) {
+            return 1f;
+        }
+
+        final int cropWidth = cropHint.width();
+        final int cropHeight = cropHint.height();
+        final float maxRuntimeWidth = maxDisplayWidth * mMaxWallpaperScale;
+        final float maxRuntimeHeight = maxDisplayHeight * mMaxWallpaperScale;
+
+        return Math.max(1f,
+                Math.max(cropWidth / maxRuntimeWidth, cropHeight / maxRuntimeHeight));
     }
 
     private static Rect getCropForExternalDisplay(
