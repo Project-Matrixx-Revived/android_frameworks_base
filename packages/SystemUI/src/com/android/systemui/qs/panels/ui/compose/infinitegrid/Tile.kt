@@ -26,6 +26,7 @@ import android.content.res.Resources
 import android.os.Trace
 import android.service.quicksettings.Tile.STATE_ACTIVE
 import android.service.quicksettings.Tile.STATE_INACTIVE
+import android.view.HapticFeedbackConstants
 import androidx.annotation.VisibleForTesting
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -71,6 +72,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -204,13 +206,16 @@ fun ContentScope.Tile(
 
         val colors = TileDefaults.getColorForState(uiState, iconOnly, forceMonochrome = useMinimalStyle)
         val hapticsViewModel: TileHapticsViewModel? =
-            if (rememberTileHaptic()) {
+            if (rememberTileHaptic() && !Flags.msdlFeedback()) {
                 rememberViewModel(traceName = "TileHapticsViewModel") {
                     tileHapticsViewModelFactory.create(tile)
                 }
             } else {
                 null
             }
+
+            val view = LocalView.current
+            val hapticEnabled = rememberTileHaptic()
 
         // TODO(b/361789146): Draw the shapes instead of clipping
         val defaultTileShape by TileDefaults.animateTileShapeAsState(uiState)
@@ -287,9 +292,9 @@ fun ContentScope.Tile(
                 val useLongClickToSettings = !(iconOnly && isDualTarget && isClickable)
                 val longClick: (() -> Unit)? =
                     {
-                            hapticsViewModel?.setTileInteractionState(
-                                TileHapticsViewModel.TileInteractionState.LONG_CLICKED
-                            )
+                            if (hapticEnabled) {
+                                view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                            }
 
                             if (useLongClickToSettings) {
                                 tile.settingsClick(expandable)
@@ -326,9 +331,9 @@ fun ContentScope.Tile(
                             }
 
                             // Side effects of the click
-                            hapticsViewModel?.setTileInteractionState(
-                                TileHapticsViewModel.TileInteractionState.CLICKED
-                            )
+                            if (hapticEnabled) {
+                                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                            }
 
                             coroutineScope.launch {
                                 // Bounce the content of the tile if we're not animating the
@@ -375,9 +380,9 @@ fun ContentScope.Tile(
                     } else {
                         val secondaryClick: (() -> Unit)? =
                             {
-                                    hapticsViewModel?.setTileInteractionState(
-                                        TileHapticsViewModel.TileInteractionState.CLICKED
-                                    )
+                                    if (hapticEnabled) {
+                                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                    }
                                     tile.toggleClick()
                                 }
                                 .takeIf { isDualTarget }
