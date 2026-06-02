@@ -146,6 +146,7 @@ fun SystemUIDialogFactory.createBottomSheet(
     // TODO(b/337205027): remove maxWidth parameter when aligned to M3 spec
     maxWidth: Dp = Dp.Unspecified,
     containerColorProvider: @Composable () -> Color = { MaterialTheme.colorScheme.surfaceContainer },
+    useAxBlur: Boolean = false,
 ): ComponentSystemUIDialog {
     return create(
         context = context,
