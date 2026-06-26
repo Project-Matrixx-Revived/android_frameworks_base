@@ -43,10 +43,10 @@ import java.util.regex.Pattern;
  */
 public class KeyBoxManager {
     private static final String TAG = "KeyBoxManager";
+    private static final Pattern PEM_HEADER = Pattern.compile("-----BEGIN ([^-]+)-----");
+    private static final Pattern XML_COMMENT = Pattern.compile("<!--.*?-->", Pattern.DOTALL);
 
     private final Map<String, KeyBox> mKeyboxes = new ConcurrentHashMap<>();
-    
-    private static final Pattern PEM_HEADER = Pattern.compile("-----BEGIN ([^-]+)-----");
 
     /** @hide */
     public static class KeyBox {
@@ -89,8 +89,6 @@ public class KeyBoxManager {
             String currentAlgorithm = null;
             String privateKeyPem = null;
             List<String> certificatePems = new ArrayList<>();
-            StringBuilder privateKeyBuilder = null;
-            StringBuilder certBuilder = null;
             boolean inKey = false;
             boolean inPrivateKey = false;
             boolean inCertificateChain = false;
@@ -108,48 +106,30 @@ public class KeyBoxManager {
                             currentAlgorithm = parser.getAttributeValue(null, "algorithm");
                             privateKeyPem = null;
                             certificatePems.clear();
-                            privateKeyBuilder = null;
-                            certBuilder = null;
                         } else if ("PrivateKey".equals(tagName) && inKey) {
                             inPrivateKey = true;
-                            privateKeyBuilder = new StringBuilder();
                         } else if ("CertificateChain".equals(tagName) && inKey) {
                             inCertificateChain = true;
                         } else if ("Certificate".equals(tagName) && inCertificateChain) {
                             inCertificate = true;
-                            certBuilder = new StringBuilder();
                         }
                         break;
 
                     case XmlPullParser.TEXT:
-                        String text = parser.getText();
-                        if (text != null) {
-                            if (inPrivateKey && privateKeyBuilder != null) {
-                                privateKeyBuilder.append(text);
-                            } else if (inCertificate && certBuilder != null) {
-                                certBuilder.append(text);
+                        String text = parser.getText().trim();
+                        if (!text.isEmpty()) {
+                            if (inPrivateKey) {
+                                privateKeyPem = text;
+                            } else if (inCertificate) {
+                                certificatePems.add(text);
                             }
                         }
                         break;
 
                     case XmlPullParser.END_TAG:
                         if ("PrivateKey".equals(tagName)) {
-                            if (privateKeyBuilder != null) {
-                                String pem = privateKeyBuilder.toString().trim();
-                                if (!pem.isEmpty()) {
-                                    privateKeyPem = pem;
-                                }
-                                privateKeyBuilder = null;
-                            }
                             inPrivateKey = false;
                         } else if ("Certificate".equals(tagName)) {
-                            if (certBuilder != null) {
-                                String pem = certBuilder.toString().trim();
-                                if (!pem.isEmpty()) {
-                                    certificatePems.add(pem);
-                                }
-                                certBuilder = null;
-                            }
                             inCertificate = false;
                         } else if ("CertificateChain".equals(tagName)) {
                             inCertificateChain = false;
@@ -280,8 +260,8 @@ public class KeyBoxManager {
 
     private String detectPemType(String pem) {
         if (pem == null) return null;
-        Matcher m = PEM_HEADER.matcher(pem);
-        return m.find() ? m.group(1).trim().toUpperCase() : null;
+        Matcher matcher = PEM_HEADER.matcher(pem);
+        return matcher.find() ? matcher.group(1).trim().toUpperCase() : null;
     }
 
     private byte[] parsePemContent(String pem) {
@@ -300,7 +280,7 @@ public class KeyBoxManager {
                 content = content.substring(bom.length());
             }
         }
-        content = content.replaceAll("(?s)<!--.*?-->", "");
+        content = XML_COMMENT.matcher(content).replaceAll("");
         return content.trim();
     }
 }

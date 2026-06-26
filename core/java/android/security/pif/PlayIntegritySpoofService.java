@@ -2,13 +2,13 @@ package android.security.pif;
 
 import android.app.ActivityManager;
 import android.app.ActivityThread;
+import android.app.IActivityManager;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.Signature;
 import android.os.Build;
 import android.os.Parcel;
 import android.os.Parcelable;
-import android.os.RemoteException;
 import android.os.SystemProperties;
 import android.text.TextUtils;
 import android.util.Base64;
@@ -30,6 +30,50 @@ public final class PlayIntegritySpoofService {
     private static final String DROIDGUARD_PACKAGE = "com.google.android.gms.unstable";
     private static final String VENDING_PACKAGE = "com.android.vending";
     private static final String GMS_PACKAGE = "com.google.android.gms";
+    private static final String GPHOTOS_PACKAGE = "com.google.android.apps.photos";
+
+    private static final Map<String, Object> PIXEL_XL_PROPS = Map.of(
+        "BRAND", "google",
+        "MANUFACTURER", "Google",
+        "DEVICE", "marlin",
+        "PRODUCT", "marlin",
+        "HARDWARE", "marlin",
+        "ID", "QP1A.191005.007.A3",
+        "MODEL", "Pixel XL",
+        "FINGERPRINT", "google/marlin/marlin:10/QP1A.191005.007.A3/5972272:user/release-keys"
+    );
+
+    private static final Set<String> NEXUS_FEATURES = Set.of(
+        "com.google.android.apps.photos.NEXUS_PRELOAD",
+        "com.google.android.apps.photos.nexus_preload",
+        "com.google.android.feature.PIXEL_EXPERIENCE",
+        "com.google.android.feature.GOOGLE_BUILD",
+        "com.google.android.feature.GOOGLE_EXPERIENCE"
+    );
+
+    private static final Set<String> PIXEL_FEATURES = Set.of(
+        "com.google.android.feature.PIXEL_2022_EXPERIENCE",
+        "com.google.android.feature.PIXEL_2022_MIDYEAR_EXPERIENCE",
+        "com.google.android.feature.PIXEL_2023_EXPERIENCE",
+        "com.google.android.feature.PIXEL_2023_MIDYEAR_EXPERIENCE",
+        "com.google.android.feature.PIXEL_2024_EXPERIENCE",
+        "com.google.android.feature.PIXEL_2024_MIDYEAR_EXPERIENCE",
+        "com.google.android.feature.PIXEL_2025_EXPERIENCE",
+        "com.google.android.feature.PIXEL_2025_MIDYEAR_EXPERIENCE",
+        "com.google.android.feature.PIXEL_2026_EXPERIENCE",
+        "com.google.android.feature.PIXEL_2026_MIDYEAR_EXPERIENCE",
+        "com.google.android.feature.PIXEL_2021_EXPERIENCE",
+        "com.google.android.feature.PIXEL_2021_MIDYEAR_EXPERIENCE",
+        "com.google.android.feature.PIXEL_2020_EXPERIENCE",
+        "com.google.android.feature.PIXEL_2020_MIDYEAR_EXPERIENCE",
+        "PIXEL_2017_PRELOAD",
+        "PIXEL_2018_PRELOAD",
+        "PIXEL_2019_MIDYEAR_PRELOAD",
+        "PIXEL_2019_PRELOAD",
+        "PIXEL_2020_EXPERIENCE",
+        "PIXEL_2020_MIDYEAR_EXPERIENCE",
+        "PIXEL_EXPERIENCE"
+    );
 
     private static final String ROM_SIGNATURE_DATA = "MIIFyTCCA7GgAwIBAgIVALyxxl+zDS9SL68SzOr48309eAZyMA0GCSqGSIb3DQEBCwUAMHQxCzAJ" +
             "BgNVBAYTAlVTMRMwEQYDVQQIEwpDYWxpZm9ybmlhMRYwFAYDVQQHEw1Nb3VudGFpbiBWaWV3MRQw" +
@@ -68,6 +112,7 @@ public final class PlayIntegritySpoofService {
     private volatile boolean mSpoofSignature = false;
     private volatile boolean mSpoofVendingBuild = true;
     private volatile boolean mSpoofVendingSdk = false;
+    private volatile boolean mSpoofPhotos = false;
     private volatile boolean mDebug = false;
 
     private final Map<String, String> mBuildFields = new ConcurrentHashMap<>();
@@ -91,10 +136,16 @@ public final class PlayIntegritySpoofService {
         mSystemProps.clear();
         mConfigLoaded = false;
 
+        IActivityManager service = ActivityManager.getService();
+        if (service == null) {
+            Log.w(TAG, "ActivityManager not ready, skipping PIF config load");
+            return;
+        }
+
         String content;
         try {
-            content = ActivityManager.getService().getSpoofPifConfig();
-        } catch (RemoteException e) {
+            content = service.getSpoofPifConfig();
+        } catch (Throwable e) {
             Log.e(TAG, "Failed to fetch PIF config from system_server", e);
             return;
         }
@@ -114,18 +165,8 @@ public final class PlayIntegritySpoofService {
 
             mConfigLoaded = true;
             Log.i(TAG, "PIF config loaded, fields=" + mBuildFields.size()
-                + ", props=" + mSystemProps.size());
-
-            // Sync SECURITY_PATCH to system props so apps reading these directly
-            // see the spoofed date, matching what the upstream module does via resetprop.
-            String secPatch = mBuildFields.get("SECURITY_PATCH");
-            if (secPatch != null && !secPatch.isEmpty()) {
-                mSystemProps.put("ro.build.version.security_patch", secPatch);
-                mSystemProps.put("ro.vendor.build.security_patch", secPatch);
-                mSystemProps.put("ro.system.build.version.security_patch", secPatch);
-                mSystemProps.put("ro.product.build.version.security_patch", secPatch);
-            }
-        } catch (Exception e) {
+                    + ", props=" + mSystemProps.size());
+        } catch (Throwable e) {
             Log.e(TAG, "Failed to load PIF config", e);
         }
     }
@@ -158,21 +199,7 @@ public final class PlayIntegritySpoofService {
             reader.beginObject();
             while (reader.hasNext()) {
                 String key = reader.nextName();
-                String value;
-                switch (reader.peek()) {
-                    case BOOLEAN:
-                        value = String.valueOf(reader.nextBoolean());
-                        break;
-                    case NUMBER:
-                        value = reader.nextString();
-                        break;
-                    case NULL:
-                        reader.nextNull();
-                        continue;
-                    default:
-                        value = reader.nextString();
-                        break;
-                }
+                String value = reader.nextString();
                 processKeyValue(key, value);
             }
             reader.endObject();
@@ -208,6 +235,9 @@ public final class PlayIntegritySpoofService {
                 break;
             case "spoofVendingSdk":
                 mSpoofVendingSdk = "1".equals(value) || "true".equalsIgnoreCase(value);
+                break;
+            case "spoofPhotos":
+                mSpoofPhotos = "1".equals(value) || "true".equalsIgnoreCase(value);
                 break;
             case "DEBUG":
                 mDebug = "1".equals(value) || "true".equalsIgnoreCase(value);
@@ -249,13 +279,13 @@ public final class PlayIntegritySpoofService {
         if (!isDroidGuard && !isVending) return;
 
         if (isVending) {
-            if (!mSpoofVendingBuild) {
-                if (mVerboseLogs > 0) Log.d(TAG, "Vending build spoofing disabled");
-                return;
+            if (mSpoofVendingSdk) {
+                spoofSdkInt();
             }
-            for (Map.Entry<String, String> entry : mBuildFields.entrySet()) {
-                if ("SDK_INT".equals(entry.getKey())) continue;
-                spoofField(entry.getKey(), entry.getValue(), "PS");
+            if (mSpoofVendingBuild && !mSpoofVendingSdk) {
+                for (Map.Entry<String, String> entry : mBuildFields.entrySet()) {
+                    spoofField(entry.getKey(), entry.getValue(), "PS");
+                }
             }
             return;
         }
@@ -267,13 +297,6 @@ public final class PlayIntegritySpoofService {
 
         for (Map.Entry<String, String> entry : mBuildFields.entrySet()) {
             spoofField(entry.getKey(), entry.getValue(), "DG");
-        }
-
-        // spoofVendingSdk when enabled applies an additional SDK_INT override
-        // specifically for DroidGuard to match legacy attestation paths.
-        // It has no effect on Vending.
-        if (mSpoofVendingSdk) {
-            spoofSdkInt();
         }
     }
 
@@ -344,23 +367,14 @@ public final class PlayIntegritySpoofService {
     }
 
     private void spoofSdkInt() {
-        // Only called for DroidGuard. Reads SDK_INT from config so it stays
-        // consistent with the spoofed fingerprint. Falls back to 32 if unset.
-        String configSdk = mBuildFields.get("SDK_INT");
-        int targetSdk;
-        try {
-            targetSdk = (configSdk != null) ? Integer.parseInt(configSdk) : 32;
-        } catch (NumberFormatException e) {
-            targetSdk = 32;
-        }
-
         try {
             Field field = Build.VERSION.class.getDeclaredField("SDK_INT");
             field.setAccessible(true);
             int oldValue = field.getInt(null);
+            int targetSdk = Math.min(oldValue, 32);
             if (oldValue != targetSdk) {
                 field.set(null, targetSdk);
-                Log.d(TAG + "/Java:DG", "[SDK_INT]: " + oldValue + " -> " + targetSdk);
+                Log.d(TAG + "/Java:PS", "[SDK_INT]: " + oldValue + " -> " + targetSdk);
             }
             field.setAccessible(false);
         } catch (Exception e) {
@@ -375,8 +389,8 @@ public final class PlayIntegritySpoofService {
         }
 
         try {
-            Field field;
-            String oldValue;
+            Field field = null;
+            String oldValue = null;
 
             if (hasField(Build.class, fieldName)) {
                 field = Build.class.getDeclaredField(fieldName);
@@ -431,7 +445,7 @@ public final class PlayIntegritySpoofService {
     }
 
     public String getSpoofedProperty(String key) {
-        if (!mSpoofProps || !mConfigLoaded) return null;
+        if (key == null || !mSpoofProps || !mConfigLoaded) return null;
 
         String value = mSystemProps.get(key);
         if (value != null) return value;
@@ -472,6 +486,30 @@ public final class PlayIntegritySpoofService {
 
     public byte[] getRomSignatureBytes() {
         return Base64.decode(ROM_SIGNATURE_DATA, Base64.DEFAULT);
+    }
+
+    public boolean shouldSpoofPhotos(String packageName) {
+        return mConfigLoaded && mSpoofPhotos && TextUtils.equals(GPHOTOS_PACKAGE, packageName);
+    }
+
+    public void spoofPhotosProps() {
+        for (Map.Entry<String, Object> entry : PIXEL_XL_PROPS.entrySet()) {
+            spoofField(entry.getKey(), String.valueOf(entry.getValue()), "Photos");
+        }
+        Log.i(TAG, "Photos spoofing enabled - device appears as Pixel XL");
+    }
+
+    public Boolean hasSystemFeature(String name, int version) {
+        final String pkgName = ActivityThread.currentPackageName();
+        if (shouldSpoofPhotos(pkgName)) {
+            if (!isPixelDevice() && PIXEL_FEATURES.contains(name)) return false;
+            return NEXUS_FEATURES.contains(name);
+        }
+        return null;
+    }
+
+    private static boolean isPixelDevice() {
+        return SystemProperties.get("ro.soc.manufacturer", "").equalsIgnoreCase("google");
     }
 
     public void logBuildFields() {
