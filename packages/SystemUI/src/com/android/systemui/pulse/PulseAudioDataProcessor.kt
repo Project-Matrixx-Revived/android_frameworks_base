@@ -19,6 +19,7 @@ import android.content.Context
 import android.media.audiofx.Visualizer
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import java.lang.ref.WeakReference
 
 class PulseAudioDataProcessor(private val context: Context) {
@@ -48,8 +49,11 @@ class PulseAudioDataProcessor(private val context: Context) {
     fun startCapture() {
         if (isProcessing) return
 
+        var v: Visualizer? = null
         try {
-            visualizer = Visualizer(0).apply {
+            v = Visualizer(0).apply {
+                // Starts enabled if another client already captures this session.
+                if (enabled) enabled = false
                 captureSize = Visualizer.getCaptureSizeRange()[1]
                 setDataCaptureListener(object : Visualizer.OnDataCaptureListener {
                     override fun onWaveFormDataCapture(
@@ -74,9 +78,13 @@ class PulseAudioDataProcessor(private val context: Context) {
                 enabled = true
             }
 
+            visualizer = v
             isProcessing = true
         } catch (e: Exception) {
-            cleanup()
+            // Release only the half-built visualizer; keep the data listener for the next try.
+            Log.w(TAG, "Visualizer attach failed", e)
+            v?.release()
+            visualizer = null
         }
     }
 
