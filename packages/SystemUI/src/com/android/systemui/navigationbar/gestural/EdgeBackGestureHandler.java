@@ -896,6 +896,7 @@ public class EdgeBackGestureHandler implements TunerService.Tunable {
                 }
                 updateLongSwipeWidth();
                 updateEdgeHeightValue();
+                updateBackArrowVisibility();
 
                 // Begin listening to changes in blocked activities list
                 mBlockedActivitiesJob = mJavaAdapter.alwaysCollectFlow(
