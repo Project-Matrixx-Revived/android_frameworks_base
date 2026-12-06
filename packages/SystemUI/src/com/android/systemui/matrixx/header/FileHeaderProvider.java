@@ -16,7 +16,7 @@
  *
  */
 
-package com.android.systemui.crdroid.header;
+package com.android.systemui.matrixx.header;
 
 import android.content.Context;
 import android.content.res.Resources;

@@ -16,7 +16,7 @@
  *
  */
 
-package com.android.systemui.crdroid.header;
+package com.android.systemui.matrixx.header;
 
 import android.app.AlarmManager;
 import android.app.PendingIntent;
