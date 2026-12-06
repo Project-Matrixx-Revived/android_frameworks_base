@@ -490,6 +490,38 @@ fun BrightnessSlider(
                         .drawWithContent {
                             drawContent()
 
+                            if (brightnessGradient != null) {
+                                // Matrixx: gradient over the active part of the default track
+                                val gradEnd =
+                                    (size.width * sliderState.coercedValueAsFraction -
+                                        ThumbTrackGapSize.toPx()).coerceIn(0f, size.width)
+                                if (gradEnd > 0f) {
+                                    val outer = CornerRadius(trackCornerDp.toPx())
+                                    val inner = CornerRadius(2.dp.toPx())
+                                    val gradPath = Path().apply {
+                                        addRoundRect(
+                                            RoundRect(
+                                                left = 0f,
+                                                top = 0f,
+                                                right = gradEnd,
+                                                bottom = size.height,
+                                                topLeftCornerRadius = outer,
+                                                topRightCornerRadius = inner,
+                                                bottomRightCornerRadius = inner,
+                                                bottomLeftCornerRadius = outer,
+                                            )
+                                        )
+                                    }
+                                    clipPath(gradPath) {
+                                        drawRect(
+                                            brush = brightnessGradient.brush,
+                                            topLeft = Offset.Zero,
+                                            size = Size(gradEnd, size.height),
+                                        )
+                                    }
+                                }
+                            }
+
                             val yOffset = size.height / 2 - iconSize.toSize().height / 2
                             val activeTrackStart = 0f
                             val activeTrackEnd =
