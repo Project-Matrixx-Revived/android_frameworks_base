@@ -2503,9 +2503,6 @@ public class PhoneWindowManager implements WindowManagerPolicy {
             case QS_PANEL:
                 toggleQsPanel();
                 break;
-            case RINGER_MODES:
-                toggleRingerModes();
-                break;
             default:
                 break;
         }
