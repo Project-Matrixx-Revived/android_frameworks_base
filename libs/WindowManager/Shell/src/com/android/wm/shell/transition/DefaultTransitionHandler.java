@@ -686,20 +686,6 @@ public class DefaultTransitionHandler implements Transitions.TransitionHandler {
                         mMainHandler, CUJ_DEFAULT_TASK_TO_TASK_ANIMATION);
             }
 
-            long longestDurationMs = 0L;
-            for (int i = 0; i < animations.size(); ++i) {
-                final Animator a = animations.get(i);
-                if (a instanceof ValueAnimator va) {
-                    final long d = va.getDuration();
-                    if (d > longestDurationMs) longestDurationMs = d;
-                }
-            }
-            if (longestDurationMs > 0L) {
-                PowerManagerInternal pmi = LocalServices.getService(PowerManagerInternal.class);
-                if (pmi != null) {
-                    pmi.setPowerBoost(Boost.INTERACTION, (int) (longestDurationMs + 100L));
-                }
-            }
 
             // now start animations. they are started on another thread, so we have to post them
             // *after* applying the startTransaction
