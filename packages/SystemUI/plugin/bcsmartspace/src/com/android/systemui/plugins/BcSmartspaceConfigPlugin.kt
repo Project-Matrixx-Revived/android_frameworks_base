@@ -18,4 +18,14 @@ package com.android.systemui.plugins
 
 // TODO(b/265360975): Evaluate this plugin approach.
 /** Plugin to provide BC smartspace configuration */
-interface BcSmartspaceConfigPlugin {}
+interface BcSmartspaceConfigPlugin {
+    // A17 removed these; Matrixx's Pixel smartspace still uses them.
+    val isDefaultDateWeatherDisabled: Boolean
+        get() = false
+
+    val isViewPager2Enabled: Boolean
+        get() = false
+
+    val isSwipeEventLoggingEnabled: Boolean
+        get() = false
+}

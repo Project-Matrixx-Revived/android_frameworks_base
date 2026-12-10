@@ -983,25 +983,17 @@ public class EdgeBackGestureHandler implements TunerService.Tunable {
 
     private void updateBackArrowVisibility() {
         if (!mIsEnabled) return;
-        if (DesktopExperienceFlags.ENABLE_MULTIDISPLAY_TRACKPAD_BACK_GESTURE.isTrue()) {
-            for (DisplayBackGestureHandler displayBackGestureHandler :
-                    mDisplayBackGestureHandlers.values()) {
-                displayBackGestureHandler.setBackArrowVisibility(mIsBackGestureArrowEnabled);
-            }
-        } else if (mEdgeBackPlugin != null) {
-            mEdgeBackPlugin.setBackArrowVisibility(mIsBackGestureArrowEnabled);
+        for (DisplayBackGestureHandler displayBackGestureHandler :
+                mDisplayBackGestureHandlers.values()) {
+            displayBackGestureHandler.setBackArrowVisibility(mIsBackGestureArrowEnabled);
         }
     }
 
     private void updateEdgeHaptic() {
         if (!mIsEnabled) return;
-        if (DesktopExperienceFlags.ENABLE_MULTIDISPLAY_TRACKPAD_BACK_GESTURE.isTrue()) {
-            for (DisplayBackGestureHandler displayBackGestureHandler :
-                    mDisplayBackGestureHandlers.values()) {
-                displayBackGestureHandler.setEdgeHapticEnabled(mIsEdgeHapticEnabled);
-            }
-        } else if (mEdgeBackPlugin != null) {
-            mEdgeBackPlugin.setEdgeHapticEnabled(mIsEdgeHapticEnabled);
+        for (DisplayBackGestureHandler displayBackGestureHandler :
+                mDisplayBackGestureHandlers.values()) {
+            displayBackGestureHandler.setEdgeHapticEnabled(mIsEdgeHapticEnabled);
         }
     }
 
