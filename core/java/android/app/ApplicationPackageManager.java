@@ -997,9 +997,8 @@ public class ApplicationPackageManager extends PackageManager {
         // TODO(b/375000483): Refactor all of this logic, including flag queries, into
         // the SystemFeaturesCache class after initial rollout and validation.
         PlayIntegritySpoofService pifService = PlayIntegritySpoofService.getInstance();
-        Boolean spoofedResult = pifService.hasSystemFeature(name, version);
-        if (spoofedResult != null) {
-            return spoofedResult;
+        if (pifService.shouldSpoofPhotos(ActivityThread.currentPackageName())) {
+            return pifService.hasSystemFeature(name, version);
         }
 
         Boolean maybeHasSystemFeature = RoSystemFeatures.maybeHasFeature(name, version);
