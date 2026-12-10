@@ -880,6 +880,17 @@ public class StatusBarManagerService extends IStatusBarService.Stub implements D
                 }
             }
         }
+
+        @Override
+        public void restartSystemUI() {
+            IStatusBar bar = mBar;
+            if (bar != null) {
+                try {
+                    bar.restartSystemUI();
+                } catch (RemoteException e) {
+                }
+            }
+        }
     };
 
     private final GlobalActionsProvider mGlobalActionsProvider = new GlobalActionsProvider() {
@@ -901,16 +912,6 @@ public class StatusBarManagerService extends IStatusBarService.Stub implements D
             runWithStatusBarIfPresent(IStatusBar::showOrHideGlobalActionsMenu);
         }
 
-        @Override
-        public void restartSystemUI() {
-            IStatusBar bar = mBar;
-            if (bar != null) {
-                try {
-                    bar.restartSystemUI();
-                } catch (RemoteException e) {
-                }
-            }
-        }
     };
 
     /**

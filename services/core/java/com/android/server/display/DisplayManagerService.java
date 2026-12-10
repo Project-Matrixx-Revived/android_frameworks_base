@@ -1296,10 +1296,6 @@ public final class DisplayManagerService extends SystemService {
                     cb.setCached(true);
                 }
             }
-
-            if (Settings.Secure.getUriFor(Settings.Secure.DISABLE_HW_OVERLAYS_APPS).equals(uri)) {
-                schedulePerAppDisableHwOverlaysUpdate();
-            }
         }
 
         // Set all processes to uncached and return the list of processes that were modified.
@@ -4189,7 +4185,7 @@ public final class DisplayManagerService extends SystemService {
             @Override
             public void onLockTaskModeChanged(int mode) {
                 synchronized (mSyncRoot) {
-                    if (mFlags.isDisplayMirrorInLockTaskModeEnabled()) {
+                    if (true /* isDisplayMirrorInLockTaskModeEnabled */) {
                         updateMirrorBuiltInDisplaySettingLocked(
                                 /*shouldSendDisplayChangeEvent=*/ true);
                     }
