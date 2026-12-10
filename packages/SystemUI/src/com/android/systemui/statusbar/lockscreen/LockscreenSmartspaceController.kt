@@ -132,15 +132,8 @@ constructor(
     private val weatherPlugin: BcSmartspaceDataPlugin? = optionalWeatherPlugin.orElse(null)
     private val plugin: BcSmartspaceDataPlugin? = optionalPlugin.orElse(null)
     private val configPlugin: BcSmartspaceConfigPlugin? = optionalConfigPlugin.orElse(null)
-    private val smartspaceConfigPlugin =
-        object : BcSmartspaceConfigPlugin {
-            override val isDefaultDateWeatherDisabled: Boolean
-                get() = isDateWeatherDecoupled || (configPlugin?.isDefaultDateWeatherDisabled ?: false)
-            override val isViewPager2Enabled: Boolean
-                get() = configPlugin?.isViewPager2Enabled ?: false
-            override val isSwipeEventLoggingEnabled: Boolean
-                get() = configPlugin?.isSwipeEventLoggingEnabled ?: false
-        }
+    // A17: BcSmartspaceConfigPlugin has no members anymore.
+    private val smartspaceConfigPlugin: BcSmartspaceConfigPlugin = configPlugin ?: object : BcSmartspaceConfigPlugin {}
 
     // This stores recently received Smartspace pushes to be included in dumpsys.
     private val recentSmartspaceData: Deque<List<SmartspaceTarget>> = LinkedList()
@@ -417,7 +410,6 @@ constructor(
         }
 
 
-        plugin?.registerConfigProvider(smartspaceConfigPlugin)
 
         val view =
             buildView(

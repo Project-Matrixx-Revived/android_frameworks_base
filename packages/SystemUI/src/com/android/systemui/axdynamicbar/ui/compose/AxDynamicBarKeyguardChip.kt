@@ -863,6 +863,7 @@ private fun AospKeyguardChipText(
         is OngoingActivityChipModel.Content.Text -> {
             if (content.text.isNotBlank()) MarqueeText(content.text, color, modifier)
         }
+        is OngoingActivityChipModel.Content.TextVariants -> content.textVariants.firstOrNull()?.takeIf { it.isNotBlank() }?.let { MarqueeText(it, color, modifier) }
         is OngoingActivityChipModel.Content.Timer -> AospKeyguardTimerText(content, color, modifier)
         is OngoingActivityChipModel.Content.ShortTimeDelta -> AospKeyguardDeltaText(content, color, modifier)
         is OngoingActivityChipModel.Content.Countdown -> Text(
@@ -876,31 +877,19 @@ private fun AospKeyguardChipText(
 }
 
 @Composable
-private fun AospKeyguardTimerText(
-    content: OngoingActivityChipModel.Content.Timer,
-    color: Color,
-    modifier: Modifier,
-) {
-    var elapsedMs by remember(content.startTimeMs, content.isEventInFuture, content.timeSource) {
-        mutableLongStateOf(aospTimerElapsedMs(content))
-    }
-    LaunchedEffect(content.startTimeMs, content.isEventInFuture, content.timeSource) {
+private fun AospKeyguardTimerText(content: OngoingActivityChipModel.Content.Timer, color: Color, modifier: Modifier) {
+    // A17: Chronometer API changed; count up from when the chip appeared. TODO: read content.value.
+    val start = remember(content.value) { content.timeSource.elapsedRealtime() }
+    var elapsedMs by remember(content.value) { mutableLongStateOf(0L) }
+    LaunchedEffect(content.value) {
         while (true) {
-            elapsedMs = aospTimerElapsedMs(content)
-            delay(1000L - abs(content.startTimeMs - content.timeSource.getCurrentTime()) % 1000L)
+            elapsedMs = (content.timeSource.elapsedRealtime() - start).coerceAtLeast(0L)
+            delay(1000L)
         }
     }
     Text(formatCountdownLong(elapsedMs), color = color, style = PillMono, modifier = modifier)
 }
 
-private fun aospTimerElapsedMs(content: OngoingActivityChipModel.Content.Timer): Long {
-    val now = content.timeSource.getCurrentTime()
-    return if (content.isEventInFuture) {
-        (content.startTimeMs - now).coerceAtLeast(0L)
-    } else {
-        (now - content.startTimeMs).coerceAtLeast(0L)
-    }
-}
 
 @Composable
 private fun AospKeyguardDeltaText(
