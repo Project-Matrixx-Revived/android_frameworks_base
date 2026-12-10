@@ -101,7 +101,7 @@ constructor(
                     }
 
                     override fun onAnimationStart(animation: Animator) {
-                        if (!ambientAod()) {
+                        if (true /* ambientAod flag removed in A17 */) {
                             if (dozeParameters.get().isMinModeActive()) {
                                 lightRevealScrim.revealEffect = LiftReveal
                             } else {

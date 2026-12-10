@@ -155,9 +155,9 @@ fun ClassicTileContent(
     val animatedColor by animateColorAsState(colors.background, label = "QSTileCircleBgColor")
     val animatedOutlineColor by animateColorAsState(colors.outline, label = "QSTileOutlineColor")
 
-    val (tileHeight, iconSize) = remember(labelHide) {
+    val (tileHeight, iconSize) = run {
         if (labelHide) {
-            CommonTileDefaults.TileHeight to CommonTileDefaults.IconSize
+            CommonTileDefaults.TileHeight to CommonTileDefaults.SmallTileIconSize
         } else {
             (CommonTileDefaults.TileHeight - 8.dp) to CommonTileDefaults.LargeTileIconSize
         }

@@ -169,7 +169,7 @@ fun ContentScope.Tile(
         val classicStyle = rememberQSPanelStyle()
         val iconShapeKey = rememberQSTileIconShapeKey()
         val labelHide = classicStyle && rememberQSTileLabelHide()
-        val tileHeight = remember(classicStyle, labelHide) {
+        val tileHeight = run {
             if (!classicStyle || labelHide) {
                 CommonTileDefaults.TileHeight
             } else {
@@ -366,7 +366,7 @@ fun ContentScope.Tile(
                             labelHide = labelHide,
                             modifier =
                                 Modifier.align(Alignment.Center).bounceScale {
-                                    contentBounceable.iconBounceScale
+                                    currentBounceableInfo.bounceable.iconBounceScale
                                 },
                         )
                     } else if (iconOnly) {
@@ -403,7 +403,7 @@ fun ContentScope.Tile(
                                 accessibilityUiState = uiState.accessibilityUiState,
                                 squishiness = squishiness,
                                 isVisible = isVisible,
-                                textScale = { contentBounceable.textBounceScale },
+                                textScale = { currentBounceableInfo.bounceable.textBounceScale },
                             )
                         } else {
                             val iconShape by TileDefaults.animateIconShapeAsState(uiState)
