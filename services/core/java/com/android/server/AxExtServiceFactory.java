@@ -64,6 +64,7 @@ public class AxExtServiceFactory {
 
     @SuppressWarnings("unchecked")
     public static <T> T getOrCreate(IAxExtServiceFactory.ExtType type) {
+<<<<<<< HEAD
         Object instance;
         switch (type) {
             case AX_SPOOF_MANAGER:

@@ -1873,22 +1873,6 @@ public class CachedAppOptimizer {
                     graphicsMemKbVal = pgm.gpuMemoryKb;
                     break;
                 }
-                case COMPACT_APP_SWITCH_MSG: {
-                    ProcessRecord proc = (ProcessRecord) msg.obj;
-                    if (isSystemUnderHighLoad()) {
-                        if (DEBUG_COMPACTION) {
-                            Slog.d(TAG_AM, "Skipping app-switch compaction for "
-                                    + proc.processName + " due to high CPU load");
-                        }
-                        break;
-                    }
-                    synchronized (mProcLock) {
-                        if (proc.getCurAdj() >= ProcessList.CACHED_APP_MIN_ADJ) {
-                            compactApp(proc, CompactProfile.SOME, CompactSource.APP, false);
-                        }
-                    }
-                    break;
-                }
             }
         }
         final long graphicsMemKb = graphicsMemKbVal;
@@ -2200,6 +2184,22 @@ public class CachedAppOptimizer {
         @Override
         public void handleMessage(Message msg) {
             switch (msg.what) {
+                case COMPACT_APP_SWITCH_MSG: {
+                    ProcessRecord proc = (ProcessRecord) msg.obj;
+                    if (isSystemUnderHighLoad()) {
+                        if (DEBUG_COMPACTION) {
+                            Slog.d(TAG_AM, "Skipping app-switch compaction for "
+                                    + proc.processName + " due to high CPU load");
+                        }
+                        break;
+                    }
+                    synchronized (mProcLock) {
+                        if (proc.getCurAdj() >= ProcessList.CACHED_APP_MIN_ADJ) {
+                            compactApp(proc, CompactProfile.SOME, CompactSource.APP, false);
+                        }
+                    }
+                    break;
+                }
                 case COMPACT_PROCESS_MSG: {
                     long start = SystemClock.uptimeMillis();
                     ProcessRecord proc;
