@@ -56,6 +56,7 @@ import com.android.systemui.statusbar.pipeline.shared.ui.model.SignalIcon
 import com.android.systemui.res.R
 import javax.inject.Inject
 import kotlinx.coroutines.launch
+import android.text.TextUtils
 
 /** Quick settings tile: Wifi */
 class WifiTile

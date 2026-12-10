@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Removed upstream in A17, still used by Ax platform feature mapper -->
+    <string name="quick_settings_screensaver_label">Screen saver</string>
+</resources>

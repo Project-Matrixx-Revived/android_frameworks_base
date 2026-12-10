@@ -67,16 +67,12 @@ sealed class BatteryViewModel(
         interactor.showPercentInsideIcon.hydratedStateOf(initialValue = false)
 
     val shouldShowBoltInTextMode: Boolean by
-    hydrator.hydratedStateOf(
-        traceName = "shouldShowBoltInTextMode",
-        initialValue = false,
-        source = combine(
+    (combine(
             interactor.batteryIconStyle.map { it == BatteryRepository.ICON_STYLE_TEXT },
             interactor.isCharging
         ) { isTextMode, charging ->
             isTextMode && charging
-        }
-    )
+        }).hydratedStateOf(initialValue = false)
 
     /** A [List<BatteryGlyph>] representation of the current [level] */
     private val levelGlyphs: Flow<List<BatteryGlyph>> =

@@ -50,6 +50,9 @@ import kotlinx.coroutines.flow.scan
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.suspendCancellableCoroutine
 import lineageos.providers.LineageSettings
+import com.android.systemui.statusbar.policy.ConfigurationController
+import com.android.systemui.statusbar.policy.onThemeChanged
+import com.android.systemui.res.R
 
 /** Repository-style state for battery information. */
 interface BatteryRepository {

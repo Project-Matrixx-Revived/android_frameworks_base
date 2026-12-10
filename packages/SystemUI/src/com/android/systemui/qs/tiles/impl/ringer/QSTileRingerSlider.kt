@@ -49,15 +49,15 @@ fun QSTileRingerSlider(
 
     // Our scheme: 0 = default, 1 = circle-ish, 2 = rounded square, 3 = square, 4 = full circle (round for this tile)
     val containerCornerRadius = when (shapeMode) {
-        1, 4 -> CommonTileDefaults.InactiveCornerRadius
+        1, 4 -> CommonTileDefaults.InactiveIconCornerRadius
         2 -> CommonTileDefaults.ActiveTileCornerRadius
         3 -> CommonTileDefaults.ActiveTileCornerRadius
         else -> CommonTileDefaults.ActiveTileCornerRadius
     }
 
     val thumbCornerRadius = when (shapeMode) {
-        1 -> CommonTileDefaults.InactiveCornerRadius
-        4 -> CommonTileDefaults.InactiveCornerRadius
+        1 -> CommonTileDefaults.InactiveIconCornerRadius
+        4 -> CommonTileDefaults.InactiveIconCornerRadius
         else -> 16.dp
     }
 
