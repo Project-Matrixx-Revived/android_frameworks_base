@@ -21,4 +21,6 @@
         <attr name="typeface" format="string" />
     </declare-styleable>
     <dimen name="signal_icon_viewport_size">24dp</dimen>
+    <dimen name="qs_footer_action_corner_radius">20dp</dimen>
+    <dimen name="status_bar_system_icons_height">20dp</dimen>
 </resources>
