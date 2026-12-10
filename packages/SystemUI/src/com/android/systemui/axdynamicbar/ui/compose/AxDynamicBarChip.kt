@@ -96,6 +96,7 @@ fun AxDynamicBarChip(
 
     val touchSlop = LocalViewConfiguration.current.touchSlop
     val expandableController = rememberExpandableController(color = Color.Transparent, shape = ChipShape)
+    val chipExpandableRef = androidx.compose.runtime.remember { arrayOfNulls<com.android.systemui.animation.Expandable>(1) }
 
     val motionScheme = MaterialTheme.motionScheme
 
@@ -129,7 +130,7 @@ fun AxDynamicBarChip(
                                 change.consume()
                                 val current = state?.event
                                 if (current is IslandEvent.AospChip) {
-                                    if (!viewModel.handleAospChipTap(current, expandableController.expandable)) {
+                                    if (!(chipExpandableRef[0]?.let { viewModel.handleAospChipTap(current, it) } ?: false)) {
                                         viewModel.statusBarExpansion.toggle()
                                     }
                                 } else {
@@ -176,7 +177,8 @@ fun AxDynamicBarChip(
                 controller = expandableController,
                 onClick = null,
                 defaultMinSize = false,
-            ) { _ ->
+            ) { chipExpandable ->
+                chipExpandableRef[0] = chipExpandable
                 AnimatedContent(
                     targetState = chipDisplayKey(displayEvent, isAlert),
                     transitionSpec = {

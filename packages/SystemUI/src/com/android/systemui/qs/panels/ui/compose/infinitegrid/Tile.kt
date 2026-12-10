@@ -221,7 +221,7 @@ fun ContentScope.Tile(
         // TODO(b/361789146): Draw the shapes instead of clipping
         val defaultTileShape by TileDefaults.animateTileShapeAsState(uiState)
         val minimalInvert = rememberAxMinimalInvert()
-        val minimalTileShape by AxTileDefaults.animateTileShapeAsState(uiState.state, minimalInvert)
+        val minimalTileShape by AxTileDefaults.animateTileShapeAsState(uiState.visualState, minimalInvert)
         val tileShape = if (useMinimalStyle) minimalTileShape else defaultTileShape
         val animatedColor by animateColorAsState(colors.background, label = "QSTileBackgroundColor")
         val isDualTarget = uiState.handlesToggleClick
@@ -389,7 +389,7 @@ fun ContentScope.Tile(
                                 .takeIf { isDualTarget }
                         if (useMinimalStyle) {
                             val useMinimalInvert = rememberAxMinimalInvert()
-                            val iconShape by AxTileDefaults.animateIconShapeAsState(uiState.state, useMinimalInvert)
+                            val iconShape by AxTileDefaults.animateIconShapeAsState(uiState.visualState, useMinimalInvert)
                             AxLargeTileContent(
                                 label = uiState.label,
                                 secondaryLabel = uiState.secondaryLabel,
@@ -397,7 +397,7 @@ fun ContentScope.Tile(
                                 sideDrawable = uiState.sideDrawable,
                                 colors = colors,
                                 iconShape = iconShape,
-                                tileState = uiState.state,
+                                tileState = uiState.visualState,
                                 toggleClick = secondaryClick,
                                 onLongClick = longClick,
                                 accessibilityUiState = uiState.accessibilityUiState,

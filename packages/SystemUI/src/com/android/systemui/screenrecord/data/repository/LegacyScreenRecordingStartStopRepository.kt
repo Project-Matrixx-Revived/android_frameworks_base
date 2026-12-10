@@ -45,7 +45,6 @@ constructor(private val userContextProvider: UserContextProvider) :
                         Activity.RESULT_OK,
                         audioSource.ordinal,
                         shouldShowTaps,
-                        displayId,
                         captureTarget,
                         lowQuality,
                         longerDuration,
