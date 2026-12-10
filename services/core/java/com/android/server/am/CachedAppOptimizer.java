@@ -1710,15 +1710,15 @@ public class CachedAppOptimizer {
                 mCompactionHandler.removeMessages(COMPACT_APP_SWITCH_MSG, app);
             }
 
-            if (newAdj >= ProcessList.CACHED_APP_MIN_ADJ
-                    && oldAdj < ProcessList.CACHED_APP_MIN_ADJ) {
+            if (newAdj >= com.android.server.am.psc.Constants.CACHED_APP_MIN_ADJ
+                    && oldAdj < com.android.server.am.psc.Constants.CACHED_APP_MIN_ADJ) {
                 mCompactionHandler.sendMessageDelayed(
                         mCompactionHandler.obtainMessage(COMPACT_APP_SWITCH_MSG, app),
                         APP_SWITCH_COMPACT_DELAY_MS);
             }
 
-            if (newAdj <= ProcessList.FOREGROUND_APP_ADJ
-                    && oldAdj > ProcessList.FOREGROUND_APP_ADJ) {
+            if (newAdj <= com.android.server.am.psc.Constants.FOREGROUND_APP_ADJ
+                    && oldAdj > com.android.server.am.psc.Constants.FOREGROUND_APP_ADJ) {
                 mLastAppLaunchUptime = SystemClock.uptimeMillis();
             }
         }
@@ -2194,7 +2194,7 @@ public class CachedAppOptimizer {
                         break;
                     }
                     synchronized (mProcLock) {
-                        if (proc.getCurAdj() >= ProcessList.CACHED_APP_MIN_ADJ) {
+                        if (proc.getCurAdj() >= com.android.server.am.psc.Constants.CACHED_APP_MIN_ADJ) {
                             compactApp(proc, CompactProfile.SOME, CompactSource.APP, false);
                         }
                     }

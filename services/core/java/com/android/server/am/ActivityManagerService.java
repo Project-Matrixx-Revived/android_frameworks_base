@@ -3480,7 +3480,7 @@ public class ActivityManagerService extends IActivityManager.Stub
         ProcessRecord gameProc = getProcessRecord(str);
         return gameProc != null
             && gameProc.getThread() != null
-            && gameProc.getCurrentSchedulingGroup() == ProcessList.SCHED_GROUP_TOP_APP;
+            && gameProc.getCurrentSchedulingGroup() == com.android.server.am.psc.Constants.SCHED_GROUP_TOP_APP;
     }
 
     @GuardedBy(anyOf = {"this", "mProcLock"})
