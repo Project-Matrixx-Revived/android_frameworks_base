@@ -4952,7 +4952,8 @@ public class ActivityTaskManagerService extends IActivityTaskManager.Stub {
     }
 
     @Override
-    public void onPictureInPictureUiStateChanged(PictureInPictureUiState pipState) {
+    public void onPictureInPictureUiStateChanged(PictureInPictureUiState pipState,
+            int displayId) {
         if (!PixelPropsUtils.shouldBypassTaskPermission(Binder.getCallingUid())) {
             enforceTaskPermission("onPictureInPictureUiStateChanged");
         }
