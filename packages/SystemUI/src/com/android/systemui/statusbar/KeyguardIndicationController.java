@@ -247,6 +247,9 @@ public class KeyguardIndicationController {
     private boolean mBatteryDead;
     private boolean mIncompatibleCharger;
     private float mChargingWattage;
+    private double mChargingCurrent;
+    private double mChargingVoltage;
+    private double mTemperature;
     private int mBatteryLevel = -1;
     private boolean mBatteryPresent = true;
     protected long mChargingTimeRemaining;

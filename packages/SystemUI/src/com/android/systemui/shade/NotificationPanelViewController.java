@@ -4295,7 +4295,7 @@ public final class NotificationPanelViewController implements
             // If pulse is expanding already, let's give it the touch. There are situations
             // where the panel starts expanding even though we're also pulsing
             boolean pulseShouldGetTouch = ((!mIsExpandingOrCollapsing
-                    && !mQsController.shouldQuickSettingsIntercept(mDownX, mDownY, 0))
+                    && !mQsController.shouldQuickSettingsIntercept(mDownX, mDownY, 0, event))
                     || mPulseExpansionHandler.isExpanding() 
                     || mPulseExpansionHandler.getSwipeDownWhenForbidden());
 

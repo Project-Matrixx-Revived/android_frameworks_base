@@ -189,6 +189,61 @@
 
                 </LinearLayout>
 
+                <LinearLayout
+                    android:id="@+id/fiveg_layout"
+                    android:visibility="gone"
+                    style="@style/InternetDialog.Network">
+
+                    <FrameLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="24dp"
+                        android:clickable="false"
+                        android:layout_gravity="center_vertical|start">
+                        <ImageView
+                            android:id="@+id/fiveg_icon"
+                            android:src="@drawable/ic_5g_mobiledata"
+                            android:layout_width="24dp"
+                            android:layout_height="24dp"
+                            android:layout_gravity="center"/>
+                    </FrameLayout>
+
+                    <LinearLayout
+                        android:layout_weight="1"
+                        android:orientation="vertical"
+                        android:clickable="false"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:minHeight="72dp"
+                        android:gravity="center_vertical">
+                        <TextView
+                            android:id="@+id/fiveg_title"
+                            android:maxLines="1"
+                            style="@style/InternetDialog.NetworkTitle"/>
+                    </LinearLayout>
+
+                    <View
+                        android:id="@+id/fiveg_toggle_divider"
+                        android:layout_width="1dp"
+                        android:layout_height="28dp"
+                        android:layout_marginStart="7dp"
+                        android:layout_marginEnd="16dp"
+                        android:layout_gravity="center_vertical"/>
+
+                    <FrameLayout
+                        android:layout_width="@dimen/settingslib_switch_track_width"
+                        android:layout_height="48dp"
+                        android:layout_gravity="end|center_vertical">
+                        <com.google.android.material.materialswitch.MaterialSwitch
+                            android:id="@+id/fiveg_toggle"
+                            android:switchMinWidth="@dimen/settingslib_switch_track_width"
+                            android:layout_gravity="center"
+                            android:layout_width="wrap_content"
+                            android:layout_height="match_parent"
+                            android:theme="@style/Theme.Material3.DynamicColors.DayNight"/>
+                    </FrameLayout>
+
+                </LinearLayout>
+
                 <ViewStub android:id="@+id/secondary_mobile_network_stub"
                   android:inflatedId="@+id/secondary_mobile_network_layout"
                   android:layout="@layout/qs_dialog_secondary_mobile_network"

@@ -53,6 +53,9 @@ public interface BcSmartspaceDataPlugin extends Plugin {
     String TAG = "BcSmartspaceDataPlugin";
 
     /** Register a listener to get Smartspace data. */
+    /** Sets {@link BcSmartspaceConfigPlugin}. Restored for Matrixx (removed in A17). */
+    default void registerConfigProvider(BcSmartspaceConfigPlugin configProvider) {}
+
     default void registerListener(SmartspaceTargetListener listener) {
         throw new UnsupportedOperationException("Not implemented by " + getClass());
     }
