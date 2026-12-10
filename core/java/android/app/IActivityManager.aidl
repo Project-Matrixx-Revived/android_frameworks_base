@@ -1082,14 +1082,4 @@ interface IActivityManager {
     void releaseMemory(int minAdj, int maxKillCount, boolean includeUIProcesses, boolean skipCamera);
 
     void compactAllSystem();
-
-    String getSpoofPifConfig();
-
-    String getSpoofGamePropsConfig();
-
-    String getSpoofTrickyStoreTarget();
-
-    String getSpoofTrickyStoreKeyBox();
-
-    String getSpoofTrickyStorePatch();
 }
