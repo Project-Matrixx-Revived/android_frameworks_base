@@ -465,12 +465,6 @@ public class SettingsProvider extends ContentProvider {
     public Bundle call(String method, String name, Bundle args) {
         final @CanBeCURRENT @UserIdInt int requestingUserId = getRequestingUserId(args);
         final int callingDeviceId = getDeviceId();
-        if (method != null && method.startsWith("GET_")) {
-            String spoofed = getSpoofedValue(name);
-            if (spoofed != null) {
-                return Bundle.forPair(Settings.NameValueTable.VALUE, spoofed);
-            }
-        }
 
         switch (method) {
             case Settings.CALL_METHOD_GET_CONFIG -> {
@@ -644,26 +638,6 @@ public class SettingsProvider extends ContentProvider {
         return null;
     }
 
-    private String getSpoofedValue(String name) {
-        String callingPackage = getCallingPackage();
-        if (callingPackage == null) return null;
-
-        if (callingPackage.startsWith("com.android.")
-                || callingPackage.startsWith("com.google.android.")) {
-            return null;
-        }
-        
-        String settings = null;
-        try {
-            AxSandboxManager sandboxManager =
-                    getContext().getSystemService(AxSandboxManager.class);
-            if (sandboxManager != null) {
-                settings = sandboxManager.getSpoofedSetting(callingPackage, name);
-            }
-        } catch (Exception e) {}
-        
-        return settings;
-    }
 
     @Override
     public String getType(Uri uri) {
@@ -690,17 +664,6 @@ public class SettingsProvider extends ContentProvider {
             return new MatrixCursor(normalizedProjection, 0);
         }
 
-        if (args.name != null) {
-            String spoofed = getSpoofedValue(args.name);
-            if (spoofed != null) {
-                synchronized (mLock) {
-                    SettingsState state = mSettingsRegistry.getSettingsLocked(
-                            SettingsState.SETTINGS_TYPE_GLOBAL, UserHandle.USER_SYSTEM, Context.DEVICE_ID_DEFAULT);
-                    SettingsState.Setting s = state.new Setting(args.name, spoofed, true, null, null);
-                    return packageSettingForQuery(s, normalizedProjection);
-                }
-            }
-        }
 
         final int callingDeviceId = getDeviceId();
         switch (args.table) {
