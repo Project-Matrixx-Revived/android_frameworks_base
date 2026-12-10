@@ -83,7 +83,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-import com.android.internal.util.matrixx.OmniJawsClient;
+import org.omnirom.omnijaws.client.OmniJawsClient;
 
 public class LockScreenWidgetsController implements OmniJawsClient.OmniJawsObserver, MediaSessionManagerHelper.MediaMetadataListener {
 
