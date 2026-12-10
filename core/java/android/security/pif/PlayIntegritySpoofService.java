@@ -11,7 +11,6 @@ import android.os.Parcel;
 import android.os.Parcelable;
 import android.os.SystemProperties;
 import android.text.TextUtils;
-import android.util.ArraySet;
 import android.util.Base64;
 import android.util.JsonReader;
 import android.util.Log;
@@ -33,7 +32,6 @@ import java.security.UnrecoverableKeyException;
 import java.security.cert.Certificate;
 import java.security.cert.CertificateException;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Date;
 import java.util.Enumeration;
 import java.util.HashMap;
@@ -63,77 +61,37 @@ public final class PlayIntegritySpoofService {
         "FINGERPRINT", "google/marlin/marlin:10/QP1A.191005.007.A3/5972272:user/release-keys"
     );
 
-    private static final ArraySet<String> PRIV_PKGS = new ArraySet<>();
-    private static final ArraySet<String> FEATURES_PIXEL = new ArraySet<>();
-    private static final ArraySet<String> FEATURES_PIXEL_OTHERS = new ArraySet<>();
-    private static final ArraySet<String> FEATURES_TENSOR = new ArraySet<>();
-    private static final ArraySet<String> FEATURES_NEXUS = new ArraySet<>();
+    private static final Set<String> NEXUS_FEATURES = Set.of(
+        "com.google.android.apps.photos.NEXUS_PRELOAD",
+        "com.google.android.apps.photos.nexus_preload",
+        "com.google.android.feature.PIXEL_EXPERIENCE",
+        "com.google.android.feature.GOOGLE_BUILD",
+        "com.google.android.feature.GOOGLE_EXPERIENCE"
+    );
 
-    static {
-        Collections.addAll(FEATURES_PIXEL,
-                "com.google.android.apps.photos.PIXEL_2019_PRELOAD",
-                "com.google.android.apps.photos.PIXEL_2019_MIDYEAR_PRELOAD",
-                "com.google.android.apps.photos.PIXEL_2018_PRELOAD",
-                "com.google.android.apps.photos.PIXEL_2017_PRELOAD",
-                "com.google.android.feature.PIXEL_2021_MIDYEAR_EXPERIENCE",
-                "com.google.android.feature.PIXEL_2020_EXPERIENCE",
-                "com.google.android.feature.PIXEL_2020_MIDYEAR_EXPERIENCE",
-                "com.google.android.feature.PIXEL_2019_EXPERIENCE",
-                "com.google.android.feature.PIXEL_2019_MIDYEAR_EXPERIENCE",
-                "com.google.android.feature.PIXEL_2018_EXPERIENCE",
-                "com.google.android.feature.PIXEL_2017_EXPERIENCE",
-                "com.google.android.feature.PIXEL_EXPERIENCE",
-                "com.google.android.feature.GOOGLE_BUILD",
-                "com.google.android.feature.GOOGLE_EXPERIENCE"
-        );
-
-        Collections.addAll(FEATURES_PIXEL_OTHERS,
-                "com.google.android.feature.ASI",
-                "com.google.android.feature.ANDROID_ONE_EXPERIENCE",
-                "com.google.android.feature.GOOGLE_FI_BUNDLED",
-                "com.google.android.feature.LILY_EXPERIENCE",
-                "com.google.android.feature.TURBO_PRELOAD",
-                "com.google.android.feature.WELLBEING",
-                "com.google.lens.feature.IMAGE_INTEGRATION",
-                "com.google.lens.feature.CAMERA_INTEGRATION",
-                "com.google.photos.trust_debug_certs",
-                "com.google.android.feature.AER_OPTIMIZED",
-                "com.google.android.feature.NEXT_GENERATION_ASSISTANT",
-                "android.software.game_service",
-                "com.google.android.feature.EXCHANGE_6_2",
-                "com.google.android.apps.dialer.call_recording_audio",
-                "com.google.android.apps.dialer.SUPPORTED"
-        );
-
-        Collections.addAll(FEATURES_TENSOR,
-                "com.google.android.feature.PIXEL_2026_EXPERIENCE",
-                "com.google.android.feature.PIXEL_2026_MIDYEAR_EXPERIENCE",
-                "com.google.android.feature.PIXEL_2025_EXPERIENCE",
-                "com.google.android.feature.PIXEL_2025_MIDYEAR_EXPERIENCE",
-                "com.google.android.feature.PIXEL_2024_EXPERIENCE",
-                "com.google.android.feature.PIXEL_2024_MIDYEAR_EXPERIENCE",
-                "com.google.android.feature.PIXEL_2023_EXPERIENCE",
-                "com.google.android.feature.PIXEL_2023_MIDYEAR_EXPERIENCE",
-                "com.google.android.feature.PIXEL_2022_EXPERIENCE",
-                "com.google.android.feature.PIXEL_2022_MIDYEAR_EXPERIENCE",
-                "com.google.android.feature.PIXEL_2021_EXPERIENCE"
-        );
-
-        Collections.addAll(FEATURES_NEXUS,
-                "com.google.android.apps.photos.NEXUS_PRELOAD",
-                "com.google.android.apps.photos.nexus_preload",
-                "com.google.android.feature.PIXEL_EXPERIENCE",
-                "com.google.android.feature.GOOGLE_BUILD",
-                "com.google.android.feature.GOOGLE_EXPERIENCE"
-        );
-
-        Collections.addAll(PRIV_PKGS,
-                "com.google.android.googlequicksearchbox",
-                "com.google.android.apps.photos",
-                "com.google.android.apps.pixel.agent",
-                "com.google.android.apps.pixel.creativeassistant"
-        );
-    }
+    private static final Set<String> PIXEL_FEATURES = Set.of(
+        "com.google.android.feature.PIXEL_2022_EXPERIENCE",
+        "com.google.android.feature.PIXEL_2022_MIDYEAR_EXPERIENCE",
+        "com.google.android.feature.PIXEL_2023_EXPERIENCE",
+        "com.google.android.feature.PIXEL_2023_MIDYEAR_EXPERIENCE",
+        "com.google.android.feature.PIXEL_2024_EXPERIENCE",
+        "com.google.android.feature.PIXEL_2024_MIDYEAR_EXPERIENCE",
+        "com.google.android.feature.PIXEL_2025_EXPERIENCE",
+        "com.google.android.feature.PIXEL_2025_MIDYEAR_EXPERIENCE",
+        "com.google.android.feature.PIXEL_2026_EXPERIENCE",
+        "com.google.android.feature.PIXEL_2026_MIDYEAR_EXPERIENCE",
+        "com.google.android.feature.PIXEL_2021_EXPERIENCE",
+        "com.google.android.feature.PIXEL_2021_MIDYEAR_EXPERIENCE",
+        "com.google.android.feature.PIXEL_2020_EXPERIENCE",
+        "com.google.android.feature.PIXEL_2020_MIDYEAR_EXPERIENCE",
+        "PIXEL_2017_PRELOAD",
+        "PIXEL_2018_PRELOAD",
+        "PIXEL_2019_MIDYEAR_PRELOAD",
+        "PIXEL_2019_PRELOAD",
+        "PIXEL_2020_EXPERIENCE",
+        "PIXEL_2020_MIDYEAR_EXPERIENCE",
+        "PIXEL_EXPERIENCE"
+    );
 
     private static final String ROM_SIGNATURE_DATA = "MIIFyTCCA7GgAwIBAgIVALyxxl+zDS9SL68SzOr48309eAZyMA0GCSqGSIb3DQEBCwUAMHQxCzAJ" +
             "BgNVBAYTAlVTMRMwEQYDVQQIEwpDYWxpZm9ybmlhMRYwFAYDVQQHEw1Nb3VudGFpbiBWaWV3MRQw" +
@@ -183,9 +141,6 @@ public final class PlayIntegritySpoofService {
     private volatile boolean mSignatureSpoofed = false;
     private volatile boolean mProviderSpoofed = false;
     private volatile boolean mPropsSpoofed = false;
-
-    private final Object mLoadLock = new Object();
-
     private PlayIntegritySpoofService() {}
 
     public static synchronized PlayIntegritySpoofService getInstance() {
@@ -193,67 +148,35 @@ public final class PlayIntegritySpoofService {
             sInstance = new PlayIntegritySpoofService();
             sInstance.loadConfig();
         }
-        sInstance.ensureLoaded();
         return sInstance;
     }
 
-    private void ensureLoaded() {
-        if (mConfigLoaded) return;
-        synchronized (mLoadLock) {
-            if (mConfigLoaded) return;
-            loadConfigInternal();
-        }
-    }
+    public void loadConfig() {
+        mBuildFields.clear();
+        mSystemProps.clear();
+        mDeviceInitialSdkInt = "";
+        mConfigLoaded = false;
 
-    private void loadConfig() {
-        synchronized (mLoadLock) {
-            loadConfigInternal();
-        }
-    }
-
-    private void loadConfigInternal() {
         IActivityManager service = ActivityManager.getService();
         if (service == null) {
-            if (mVerboseLogs > 0) Log.w(TAG, "ActivityManager not ready, skipping PIF config load");
+            Log.w(TAG, "ActivityManager not ready, skipping PIF config load");
             return;
         }
 
         String content;
         try {
             content = service.getSpoofPifConfig();
-            String spoofPhotos = service.getSpoofPifSpoofPhotos();
-            mSpoofPhotos = spoofPhotos == null || "1".equals(spoofPhotos)
-                            || "true".equalsIgnoreCase(spoofPhotos);
         } catch (Throwable e) {
             Log.e(TAG, "Failed to fetch PIF config from system_server", e);
             return;
         }
 
-        Map<String, String> newBuildFields = new ConcurrentHashMap<>();
-        Map<String, String> newSystemProps = new ConcurrentHashMap<>();
-
         if (content == null || content.isEmpty()) {
-            mBuildFields.clear();
-            mSystemProps.clear();
-            mDeviceInitialSdkInt = "";
-            mConfigLoaded = false;
-            if (mVerboseLogs > 0) Log.w(TAG, "No PIF config in Settings.Secure");
+            Log.w(TAG, "No PIF config in Settings.Secure");
             return;
         }
 
-        mVerboseLogs = 0;
-        mSpoofBuild = true;
-        mSpoofProps = true;
-        mSpoofProvider = true;
-        mSpoofSignature = false;
-        mSpoofVendingBuild = true;
-        mSpoofVendingSdk = false;
-        mDebug = false;
-
         try {
-            mBuildFields.clear();
-            mSystemProps.clear();
-
             String trimmed = content.trim();
             if (trimmed.startsWith("{")) {
                 parseJson(content);
@@ -302,21 +225,7 @@ public final class PlayIntegritySpoofService {
             reader.beginObject();
             while (reader.hasNext()) {
                 String key = reader.nextName();
-                String value;
-                switch (reader.peek()) {
-                    case BOOLEAN:
-                        value = String.valueOf(reader.nextBoolean());
-                        break;
-                    case NUMBER:
-                        value = reader.nextString();
-                        break;
-                    case NULL:
-                        reader.nextNull();
-                        continue;
-                    default:
-                        value = reader.nextString();
-                        break;
-                }
+                String value = reader.nextString();
                 processKeyValue(key, value);
             }
             reader.endObject();
@@ -352,6 +261,9 @@ public final class PlayIntegritySpoofService {
                 break;
             case "spoofVendingSdk":
                 mSpoofVendingSdk = "1".equals(value) || "true".equalsIgnoreCase(value);
+                break;
+            case "spoofPhotos":
+                mSpoofPhotos = "1".equals(value) || "true".equalsIgnoreCase(value);
                 break;
             case "DEBUG":
                 mDebug = "1".equals(value) || "true".equalsIgnoreCase(value);
@@ -443,7 +355,6 @@ public final class PlayIntegritySpoofService {
     }
 
     public boolean shouldSpoof(String processName) {
-        ensureLoaded();
         if (!mConfigLoaded) return false;
         return isTargetProcess(processName);
     }
@@ -462,7 +373,6 @@ public final class PlayIntegritySpoofService {
     }
 
     public void spoofBuildFields(String processName) {
-        ensureLoaded();
         if (!mConfigLoaded) return;
 
         boolean isVending = isVending(processName);
@@ -708,7 +618,6 @@ public final class PlayIntegritySpoofService {
     }
 
     public String getSpoofedProperty(String key) {
-        ensureLoaded();
         if (key == null || !mSpoofProps || !mConfigLoaded) return null;
 
         String value = mSystemProps.get(key);
@@ -725,12 +634,10 @@ public final class PlayIntegritySpoofService {
     }
 
     public boolean isSpoofSignatureEnabled() {
-        ensureLoaded();
         return mSpoofSignature && mConfigLoaded;
     }
 
     public boolean isSpoofProviderEnabled() {
-        ensureLoaded();
         return mSpoofProvider && mConfigLoaded;
     }
 
@@ -755,8 +662,7 @@ public final class PlayIntegritySpoofService {
     }
 
     public boolean shouldSpoofPhotos(String packageName) {
-        if (!isPhotosPackage(packageName)) return false;
-        return mSpoofPhotos;
+        return mConfigLoaded && mSpoofPhotos && isPhotosPackage(packageName);
     }
 
     public void spoofPhotosProps() {
@@ -767,27 +673,16 @@ public final class PlayIntegritySpoofService {
     }
 
     public Boolean hasSystemFeature(String name, int version) {
-        if (name == null) return null;
-
         final String pkgName = ActivityThread.currentPackageName();
-        if (pkgName != null && PRIV_PKGS.contains(pkgName)) {
-            if (shouldSpoofPhotos(pkgName)) {
-                if (FEATURES_PIXEL.contains(name)) return false;
-                if (FEATURES_PIXEL_OTHERS.contains(name)) return true;
-                if (FEATURES_TENSOR.contains(name)) return false;
-                if (FEATURES_NEXUS.contains(name)) return true;
-            } else {
-                if (FEATURES_PIXEL.contains(name)) return true;
-                if (FEATURES_PIXEL_OTHERS.contains(name)) return true;
-                if (FEATURES_TENSOR.contains(name)) return true;
-                if (FEATURES_NEXUS.contains(name)) return true;
-            }
+        if (shouldSpoofPhotos(pkgName)) {
+            if (!isPixelDevice() && PIXEL_FEATURES.contains(name)) return false;
+            return NEXUS_FEATURES.contains(name);
         }
-
-        if (FEATURES_PIXEL.contains(name)) return true;
-        if (FEATURES_PIXEL_OTHERS.contains(name)) return true;
-
         return null;
+    }
+
+    private static boolean isPixelDevice() {
+        return SystemProperties.get("ro.soc.manufacturer", "").equalsIgnoreCase("google");
     }
 
     public void logBuildFields() {
