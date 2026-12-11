@@ -357,14 +357,8 @@ static jlongArray Typeface_readTypefaces(JNIEnv* env, jobject, jobject buffer, j
 
 static void Typeface_forceSetStaticFinalField(JNIEnv *env, jclass cls, jstring fieldName,
         jobject typeface) {
-    ScopedUtfChars fieldNameChars(env, fieldName);
-    jfieldID fid =
-            env->GetStaticFieldID(cls, fieldNameChars.c_str(), "Landroid/graphics/Typeface;");
-    if (fid == 0) {
-        jniThrowRuntimeException(env, "Unable to find field");
-        return;
-    }
-    env->SetStaticObjectField(cls, fid, typeface);
+    // A17: ART aborts on JNI writes to static finals
+    (void)env; (void)cls; (void)fieldName; (void)typeface;
 }
 
 // Regular JNI
