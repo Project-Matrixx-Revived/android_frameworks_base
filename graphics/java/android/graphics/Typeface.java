@@ -1594,6 +1594,23 @@ public class Typeface {
         systemFontMap.put(familyName, pending);
     }
 
+    private static Typeface sOrigDefault;
+    private static Typeface sOrigSansSerif;
+
+    private static Typeface pendingTargetOf(Typeface t) {
+        return (t != null && t.mPendingTypeface != null) ? t.mPendingTypeface.get() : null;
+    }
+
+    /** Point a placeholder Typeface (DEFAULT, SANS_SERIF, ...) at another font. */
+    private static void repointPending(Typeface placeholder, Typeface target) {
+        if (placeholder == null || target == null || placeholder.mPendingTypeface == null) {
+            return; // not a placeholder on this build: leave it alone
+        }
+        Typeface real = target.mPendingTypeface != null ? target.mPendingTypeface.get() : target;
+        if (real == null || real == placeholder) return;
+        placeholder.mPendingTypeface.set(real);
+    }
+
     /** @hide */
     public static void changeFont() {
         synchronized (sStyledCacheLock) {
@@ -1614,6 +1631,17 @@ public class Typeface {
         if (base == null) base = sSystemFontMap.get(DEFAULT_FAMILY);
         if (base == null) return;
 
+        // A17: DEFAULT / SANS_SERIF are placeholders whose real font lives in
+        // mPendingTypeface. Remember the stock targets once, so choosing the
+        // default font again restores them instead of pointing at itself.
+        if (sOrigSansSerif == null) sOrigSansSerif = pendingTargetOf(SANS_SERIF);
+        if (sOrigDefault == null) sOrigDefault = pendingTargetOf(DEFAULT);
+        if (base == SANS_SERIF && sOrigSansSerif != null) {
+            base = sOrigSansSerif;
+        } else if (base == DEFAULT && sOrigDefault != null) {
+            base = sOrigDefault;
+        }
+
         sDefaultTypeface = base;
 
         Typeface tf = create(base, NORMAL);
@@ -1621,9 +1649,11 @@ public class Typeface {
         Typeface tfItalic = create(base, ITALIC);
         Typeface tfItalicBold = create(base, BOLD_ITALIC);
 
-        nativeForceSetStaticFinalField("DEFAULT", tf);
-        nativeForceSetStaticFinalField("DEFAULT_BOLD", tfBold);
-        nativeForceSetStaticFinalField("SANS_SERIF", tf);
+        // Was nativeForceSetStaticFinalField(...): ART aborts on JNI writes to
+        // static finals since A17. Re-point the placeholders instead.
+        repointPending(DEFAULT, tf);
+        repointPending(DEFAULT_BOLD, tfBold);
+        repointPending(SANS_SERIF, tf);
 
         changeDefaultFontForTest(
                 Arrays.asList(tf, tfBold, tfItalic, tfItalicBold),
