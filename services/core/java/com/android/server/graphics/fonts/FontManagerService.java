@@ -16,6 +16,8 @@
 
 package com.android.server.graphics.fonts;
 
+import android.system.OsConstants;
+import android.system.Os;
 import android.Manifest;
 import android.annotation.NonNull;
 import android.annotation.Nullable;

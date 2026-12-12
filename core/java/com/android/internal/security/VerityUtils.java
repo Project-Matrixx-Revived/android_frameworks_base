@@ -234,6 +234,14 @@ public abstract class VerityUtils {
         return buffer.array();
     }
 
+    /**
+     * Enables fs-verity on a file. Returns 0 on success, otherwise an errno.
+     * @hide
+     */
+    public static int enableFsverity(@NonNull String filePath) {
+        return enableFsverityNative(filePath);
+    }
+
     private static native int enableFsverityNative(@NonNull String filePath);
     private static native int enableFsverityForFdNative(int fd);
     private static native int measureFsverityNative(@NonNull String filePath,
