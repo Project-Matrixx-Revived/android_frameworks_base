@@ -15,15 +15,10 @@
  */
 package com.android.server.wm;
 
-import static android.app.AxSandboxManager.AppLockState.LOCKED;
-import static android.app.AxSandboxManager.AppLockState.NONE;
-import static android.app.AxSandboxManager.AppLockState.UNLOCKED;
-
 import android.app.Activity;
 import android.app.ActivityManager;
 import android.app.ActivityOptions;
 import android.app.AxSandboxManager;
-import android.app.AxSandboxManager.AppLockState;
 import android.app.IApplicationThread;
 import android.app.WindowConfiguration;
 import android.content.BroadcastReceiver;
@@ -52,7 +47,6 @@ import android.text.TextUtils;
 import android.util.Slog;
 
 import com.android.internal.app.IAppLockStateListener;
-import com.android.internal.app.IAppSessionListener;
 import com.android.internal.app.IAxSandboxManager;
 import com.android.internal.app.IHiddenNotificationListener;
 import com.android.internal.app.HiddenNotificationInfo;
@@ -65,7 +59,6 @@ import com.android.server.wm.sandbox.SettingsSpoofController;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -109,11 +102,9 @@ public class AxSandboxService extends IAxSandboxManager.Stub implements IAxSandb
 
     private final RemoteCallbackList<IAppLockStateListener> mAppLockStateListeners =
             new RemoteCallbackList<>();
-    private final RemoteCallbackList<IAppSessionListener> mAppSessionListeners =
-            new RemoteCallbackList<>();
 
-    private Set<String> mUnlockedApps = new HashSet<>();
-    private final Set<String> mPendingUnlocks = new HashSet<>();
+    private ArrayList<String> mUnlockedApps = new ArrayList<>();
+    private final List<String> mPendingUnlocks = new ArrayList<>();
     private final Map<String, Long> mUnlockTimestamps = new HashMap<>();
     private final Map<String, Runnable> mTimeoutRunnables = new HashMap<>();
     private String mLastFocusedAppKey = null;
@@ -205,10 +196,6 @@ public class AxSandboxService extends IAxSandboxManager.Stub implements IAxSandb
             }
         }
 
-        synchronized (mPendingUnlocks) {
-            mPendingUnlocks.removeIf(key -> key.endsWith(":" + packageName));
-        }
-
         if (changed) {
             Slog.i(TAG, "Cleaned up sandbox entries for uninstalled package: " + packageName);
         }
@@ -228,7 +215,7 @@ public class AxSandboxService extends IAxSandboxManager.Stub implements IAxSandb
         }
 
         mRequestCode = getConfirmIntent().toString().hashCode() & 0x0FFFFFFF;
-        mUnlockedApps = new HashSet<>();
+        mUnlockedApps = new ArrayList<>();
         mExcludedComponents = new ArrayList<>();
         mSettingsObserver = new SettingsObserver(mAtms.mH);
         mSettingsObserver.onChange(true);
@@ -262,39 +249,26 @@ public class AxSandboxService extends IAxSandboxManager.Stub implements IAxSandb
     }
 
     @Override
-    public int getAppLockState(String packageName) {
-        return computeAppLockState(packageName).ordinal();
-    }
+    public boolean isAppLocked(String packageName) {
+        if (mAppControlController == null) return false;
+        if (BLACKLISTED_PACKAGES.contains(packageName)) return false;
 
-    public boolean hasAppLock(String packageName) {
-        return computeAppLockState(packageName).hasAppLock();
-    }
+        boolean isLocked = mAppControlController.isAppLocked(packageName);
 
-    private AppLockState computeAppLockState(String packageName) {
-        if (mAppControlController == null) return NONE;
-        if (BLACKLISTED_PACKAGES.contains(packageName)) {
-            return NONE;
-        }
-        if (!mAppControlController.isAppLocked(packageName)) {
-            return NONE;
-        }
-        if (!mKeyguardDone) {
-            return LOCKED;
-        }
+        if (!isLocked) return false;
+        if (!mKeyguardDone) return true;
 
         int userId = UserHandle.getUserId(Binder.getCallingUid());
-        String key = sessionKey(userId, packageName);
-        boolean sessionUnlocked = mUnlockedApps.contains(key);
+        String key = userId + ":" + packageName;
+        boolean isAlreadyUnlocked = mUnlockedApps.contains(key);
 
-        if (sessionUnlocked && mLockBehavior == LOCK_BEHAVIOR_TIMEOUT) {
+        if (isAlreadyUnlocked && mLockBehavior == LOCK_BEHAVIOR_TIMEOUT) {
             Long lastUsed = mUnlockTimestamps.get(key);
             if (lastUsed != null && (SystemClock.elapsedRealtime() - lastUsed) > (mLockTimeout * 1000L)) {
-                sessionUnlocked = false;
+                isAlreadyUnlocked = false;
             }
         }
-        return sessionUnlocked
-                ? UNLOCKED
-                : LOCKED;
+        return !isAlreadyUnlocked;
     }
 
     @Override
@@ -315,7 +289,7 @@ public class AxSandboxService extends IAxSandboxManager.Stub implements IAxSandb
         int uid = getPackageUid(packageName);
         if (uid >= 0) {
             int userId = UserHandle.getUserId(uid);
-            markSessionLocked(packageName, userId);
+            removeUnlockedApp(packageName, userId);
         }
         notifyAppLockStateChanged(packageName, false);
     }
@@ -349,11 +323,9 @@ public class AxSandboxService extends IAxSandboxManager.Stub implements IAxSandb
     @Override
     public void unlockApp(String packageName, int userId) {
         if (TextUtils.isEmpty(packageName)) return;
-        markSessionUnlocked(packageName, userId);
+        addUnlockedApp(packageName, userId);
 
-        synchronized (mPendingUnlocks) {
-            mPendingUnlocks.remove(sessionKey(userId, packageName));
-        }
+        notifyAppLockStateChanged(packageName, false);
 
         Slog.d(TAG, "unlockApp: " + packageName + " for user " + userId);
     }
@@ -387,16 +359,6 @@ public class AxSandboxService extends IAxSandboxManager.Stub implements IAxSandb
     @Override
     public void unregisterAppLockStateListener(IAppLockStateListener listener) {
         mAppLockStateListeners.unregister(listener);
-    }
-
-    @Override
-    public void registerAppSessionListener(IAppSessionListener listener) {
-        mAppSessionListeners.register(listener);
-    }
-
-    @Override
-    public void unregisterAppSessionListener(IAppSessionListener listener) {
-        mAppSessionListeners.unregister(listener);
     }
 
     @Override
@@ -534,7 +496,7 @@ public class AxSandboxService extends IAxSandboxManager.Stub implements IAxSandb
 
         if (!isLocked) return false;
 
-        String key = sessionKey(userId, packageName);
+        String key = userId + ":" + packageName;
         boolean isAlreadyUnlocked = mUnlockedApps.contains(key);
 
         if (isAlreadyUnlocked && mLockBehavior == LOCK_BEHAVIOR_TIMEOUT) {
@@ -559,15 +521,37 @@ public class AxSandboxService extends IAxSandboxManager.Stub implements IAxSandb
         if (task == null) return;
 
         ActivityRecord r = task.topRunningActivityLocked();
-        if (!isAppLocked(r)) return;
+        boolean isLocked = isAppLocked(r);
 
-        if (mUnlockedApps.contains(sessionKey(r))
-                && mLockBehavior != LOCK_BEHAVIOR_ON_LEAVE) {
-            return;
+        if (isLocked) {
+             if (mUnlockedApps.contains(r.mUserId + ":" + r.packageName)) {
+                 if (mLockBehavior != LOCK_BEHAVIOR_ON_LEAVE) {
+                     return;
+                 }
+             }
+
+            Slog.i(TAG, "lockTopApp: blocking " + r + " reason=" + reason);
+            Intent intent = new Intent(mConfirmIntent);
+            intent.putExtra(EXTRA_LOCKED_UID, r.getUid());
+            intent.putExtra(EXTRA_LOCKED_PACKAGE, r.packageName);
+            intent.putExtra(EXTRA_LOCKED_COMPONENT,
+                    r.intent.getComponent() != null ? r.intent.getComponent().flattenToString() : "");
+
+            WindowProcessController wpc = r.app;
+            if (wpc == null) {
+                mAtms.getActivityStartController()
+                        .obtainStarter(intent, reason)
+                        .setCallingUid(0)
+                        .setResultTo(r.token)
+                        .setRequestCode(mRequestCode)
+                        .setActivityInfo(mSandboxResolveInfo != null ? mSandboxResolveInfo.activityInfo : null)
+                        .execute();
+            } else {
+                startActivityAsCaller(wpc.getThread(), r.packageName, intent,
+                        "", r.token, r.resultWho, mRequestCode);
+            }
+            abortAnimation(r);
         }
-
-        Slog.i(TAG, "lockTopApp: blocking " + r + " reason=" + reason);
-        startAuthPrompt(r, reason);
     }
 
     @Override
@@ -576,80 +560,65 @@ public class AxSandboxService extends IAxSandboxManager.Stub implements IAxSandb
 
         clearUnlockedApp(next);
 
-        if (!isAppLocked(next)) return false;
+        if (isAppLocked(next)) {
+            String pendingKey = next.mUserId + ":" + next.packageName;
 
-        Slog.i(TAG, "checkLockApp: blocking resume " + next + " app=" + next.app);
-        if (!startAuthPrompt(next, "lockApp->AxSandbox")) {
-            return false;
-        }
-
-        if (prev != null && prev.finishing) {
-            prev.setVisibility(false);
-        }
-        next.mRootWindowContainer.ensureActivitiesVisible();
-        return true;
-    }
-
-    private boolean startAuthPrompt(ActivityRecord target, String reason) {
-        if (target == null) return false;
-
-        String pendingKey = sessionKey(target);
-        synchronized (mPendingUnlocks) {
-            if (!mPendingUnlocks.add(pendingKey)) {
-                Slog.d(TAG, "startAuthPrompt: re-launching prompt for " + pendingKey);
-            }
-        }
-
-        try {
-            Intent intent = new Intent(getConfirmIntent());
-            intent.putExtra(EXTRA_LOCKED_UID, target.getUid());
-            intent.putExtra(EXTRA_LOCKED_PACKAGE, target.packageName);
-            intent.putExtra(EXTRA_LOCKED_COMPONENT,
-                    target.intent.getComponent() != null
-                            ? target.intent.getComponent().flattenToString() : "");
-            intent.putExtra("app_label", resolveAppLabel(target.packageName, target.mUserId));
-
-            WindowProcessController wpc = target.app;
-            Slog.d(TAG, "startAuthPrompt: launching AuthenticateActivity"
-                    + " target=" + target.packageName
-                    + " targetToken=" + target.token
-                    + " targetTask=" + (target.getTask() != null ? target.getTask().mTaskId : -1)
-                    + " wpc=" + (wpc == null ? "null" : "attached")
-                    + " reason=" + reason);
-            if (wpc == null) {
-                mAtms.getActivityStartController()
-                        .obtainStarter(intent, reason)
-                        .setCallingUid(0)
-                        .setResultTo(target.token)
-                        .setRequestCode(mRequestCode)
-                        .setActivityInfo(mSandboxResolveInfo != null
-                                ? mSandboxResolveInfo.activityInfo : null)
-                        .execute();
-            } else {
-                startActivityAsCaller(wpc.getThread(), target.packageName, intent,
-                        "", target.token, target.resultWho, mRequestCode);
-            }
-
-            abortAnimation(target);
-            return true;
-        } catch (Exception e) {
-            Slog.w(TAG, "startAuthPrompt: failed for " + target, e);
             synchronized (mPendingUnlocks) {
-                mPendingUnlocks.remove(pendingKey);
+                if (mPendingUnlocks.contains(pendingKey)) {
+                    Slog.d(TAG, "checkLockApp: pending unlock active, re-launching prompt for " + pendingKey);
+                } else {
+                    mPendingUnlocks.add(pendingKey);
+                }
             }
-            return false;
-        }
-    }
 
-    private String resolveAppLabel(String packageName, int userId) {
-        try {
-            PackageManager pm = mContext.getPackageManager();
-            ApplicationInfo ai = pm.getApplicationInfoAsUser(packageName, 0, userId);
-            CharSequence label = pm.getApplicationLabel(ai);
-            return label != null ? label.toString() : packageName;
-        } catch (Exception e) {
-            return packageName;
+            Slog.i(TAG, "checkLockApp: blocking resume " + next + " app=" + next.app);
+            try {
+                Intent intent = new Intent(getConfirmIntent());
+                intent.putExtra(EXTRA_LOCKED_UID, next.getUid());
+                intent.putExtra(EXTRA_LOCKED_PACKAGE, next.packageName);
+                intent.putExtra(EXTRA_LOCKED_COMPONENT,
+                        next.intent.getComponent() != null
+                                ? next.intent.getComponent().flattenToString() : "");
+
+                try {
+                    PackageManager pm = mContext.getPackageManager();
+                    ApplicationInfo ai = pm.getApplicationInfoAsUser(next.packageName, 0, next.mUserId);
+                    CharSequence label = pm.getApplicationLabel(ai);
+                    intent.putExtra("app_label", label != null ? label.toString() : next.packageName);
+                } catch (Exception e) {
+                    intent.putExtra("app_label", next.packageName);
+                }
+
+                WindowProcessController wpc = next.app;
+                if (wpc == null) {
+                    mAtms.getActivityStartController()
+                            .obtainStarter(intent, "lockApp->AxSandbox")
+                            .setCallingUid(0)
+                            .setResultTo(next.token)
+                            .setRequestCode(mRequestCode)
+                            .setActivityInfo(mSandboxResolveInfo != null
+                                    ? mSandboxResolveInfo.activityInfo : null)
+                            .execute();
+                } else {
+                    startActivityAsCaller(wpc.getThread(), next.packageName, intent,
+                            "", next.token, next.resultWho, mRequestCode);
+                }
+
+                if (prev != null && prev.finishing) {
+                    prev.setVisibility(false);
+                }
+
+                abortAnimation(next);
+                next.mRootWindowContainer.ensureActivitiesVisible();
+                return true;
+            } catch (Exception e) {
+                Slog.w(TAG, "checkLockApp: failed to start " + getConfirmIntent(), e);
+                synchronized (mPendingUnlocks) {
+                    mPendingUnlocks.remove(pendingKey);
+                }
+            }
         }
+        return false;
     }
 
     @Override
@@ -663,7 +632,7 @@ public class AxSandboxService extends IAxSandboxManager.Stub implements IAxSandb
         try {
             int userId = UserHandle.getUserId(data.getIntExtra(EXTRA_LOCKED_UID, 0));
             String packageName = data.getStringExtra(EXTRA_LOCKED_PACKAGE);
-            String pendingKey = sessionKey(userId, packageName);
+            String pendingKey = packageName + userId;
 
             Slog.d(TAG, "checkUnlockApp: unlocking pkg=" + packageName
                     + " userId=" + userId + " resultCode=" + resultCode);
@@ -673,10 +642,7 @@ public class AxSandboxService extends IAxSandboxManager.Stub implements IAxSandb
             }
 
             if (resultCode == Activity.RESULT_OK && packageName != null) {
-                markSessionUnlocked(packageName, userId);
-            } else if (r.resultTo != null) {
-                Slog.d(TAG, "checkUnlockApp: finishing target " + r.resultTo + " on cancel");
-                r.resultTo.finishIfPossible("applock-canceled", false);
+                addUnlockedApp(packageName, userId);
             }
             return true;
         } catch (Exception e) {
@@ -714,7 +680,7 @@ public class AxSandboxService extends IAxSandboxManager.Stub implements IAxSandb
                 } else {
                     if (mAppControlController.isAppLocked(packageName)) {
                         if (mLockBehavior == LOCK_BEHAVIOR_ON_LEAVE
-                                && mUnlockedApps.contains(sessionKey(userId, packageName))) {
+                                && mUnlockedApps.contains(userId + ":" + packageName)) {
                             rti.isTopAppLocked = false;
                         } else {
                             rti.isTopAppLocked = true;
@@ -748,7 +714,16 @@ public class AxSandboxService extends IAxSandboxManager.Stub implements IAxSandb
                 }
 
                 if (mLockBehavior == LOCK_BEHAVIOR_ON_SCREEN_OFF) {
-                    lockAllSessionsAndNotify();
+                    for (String key : new ArrayList<>(mUnlockedApps)) {
+                        int index = key.indexOf(":");
+                        if (index != -1) {
+                            String packageName = key.substring(index + 1);
+                            notifyAppLockStateChanged(packageName, true);
+                        }
+                    }
+                    mUnlockedApps.clear();
+                    mUnlockTimestamps.clear();
+                    clearAllTimeouts();
                 }
             }
         } catch (Exception e) {
@@ -759,22 +734,10 @@ public class AxSandboxService extends IAxSandboxManager.Stub implements IAxSandb
 
     @Override
     public void onAppFocusChanged(ActivityRecord newFocus, Task newTask) {
-        String newKey = (newFocus != null) ? sessionKey(newFocus) : null;
+        String newKey = (newFocus != null) ? (newFocus.mUserId + ":" + newFocus.packageName) : null;
 
         if (mLastFocusedAppKey != null && !mLastFocusedAppKey.equals(newKey)) {
             scheduleTimeoutLock(mLastFocusedAppKey);
-            if (mLockBehavior == LOCK_BEHAVIOR_ON_LEAVE
-                    && mUnlockedApps.contains(mLastFocusedAppKey)) {
-                int colon = mLastFocusedAppKey.indexOf(':');
-                if (colon > 0 && colon < mLastFocusedAppKey.length() - 1) {
-                    try {
-                        int oldUserId = Integer.parseInt(
-                                mLastFocusedAppKey.substring(0, colon));
-                        String oldPkg = mLastFocusedAppKey.substring(colon + 1);
-                        markSessionLocked(oldPkg, oldUserId);
-                    } catch (NumberFormatException ignored) { }
-                }
-            }
         }
 
         if (newKey != null) {
@@ -798,7 +761,7 @@ public class AxSandboxService extends IAxSandboxManager.Stub implements IAxSandb
                 && WindowConfiguration.isFloating(currMode) && task.isVisible()) {
             ActivityRecord r = task.topRunningActivityLocked();
             if (isAppLocked(r)) {
-                markSessionUnlocked(r.packageName, r.mUserId);
+                addUnlockedApp(r.packageName, r.mUserId);
             }
             return;
         }
@@ -822,15 +785,15 @@ public class AxSandboxService extends IAxSandboxManager.Stub implements IAxSandb
                 }
             } else {
                 if (r != null) {
-                    markSessionLocked(r.packageName, r.mUserId);
+                    removeUnlockedApp(r.packageName, r.mUserId);
                 }
                 ActivityRecord lastPaused = task.mLastPausedActivity;
                 if (lastPaused != null) {
-                    markSessionLocked(lastPaused.packageName, lastPaused.mUserId);
+                    removeUnlockedApp(lastPaused.packageName, lastPaused.mUserId);
                 }
                 ComponentName realActivity = task.realActivity;
                 if (realActivity != null) {
-                    markSessionLocked(realActivity.getPackageName(), task.effectiveUid);
+                    removeUnlockedApp(realActivity.getPackageName(), task.effectiveUid);
                 }
             }
         }
@@ -843,7 +806,9 @@ public class AxSandboxService extends IAxSandboxManager.Stub implements IAxSandb
             return;
         }
         int size = mUnlockedApps.size();
-        lockAllSessionsAndNotify();
+        mUnlockedApps.clear();
+        mUnlockTimestamps.clear();
+        clearAllTimeouts();
         lockVisibleMultiWindowApps(mAtms.mWindowManager.getDefaultDisplayContentLocked());
         Slog.d(TAG, "clearUnlockedApp: size=" + size);
     }
@@ -858,12 +823,12 @@ public class AxSandboxService extends IAxSandboxManager.Stub implements IAxSandb
             if (r.isActivityTypeHomeOrRecents() && r.mTransitionController.isTransientLaunch(r)) {
                 return;
             }
-            boolean wasUnlocked = mUnlockedApps.contains(sessionKey(r));
+            boolean wasUnlocked = mUnlockedApps.contains(r.mUserId + ":" + r.packageName);
             clearUnlockedApp();
             if (wasUnlocked) {
-                markSessionUnlocked(r.packageName, r.mUserId);
+                addUnlockedApp(r.packageName, r.mUserId);
             } else {
-                markSessionLocked(r.packageName, r.mUserId);
+                removeUnlockedApp(r.packageName, r.mUserId);
             }
             if (WindowConfiguration.isFloating(r.getWindowingMode())) {
                 lockVisibleFullscreenApps(mAtms.mWindowManager.getDefaultDisplayContentLocked());
@@ -882,100 +847,44 @@ public class AxSandboxService extends IAxSandboxManager.Stub implements IAxSandb
                 || WindowConfiguration.isFloating(task.getWindowingMode())) {
             ActivityRecord r = task.topRunningActivityLocked();
             if (r != null) {
-                markSessionLocked(r.packageName, r.mUserId);
+                removeUnlockedApp(r.packageName, r.mUserId);
             }
             ActivityRecord lastPaused = task.mLastPausedActivity;
             if (lastPaused != null) {
-                markSessionLocked(lastPaused.packageName, lastPaused.mUserId);
+                removeUnlockedApp(lastPaused.packageName, lastPaused.mUserId);
             }
             ComponentName realActivity = task.realActivity;
             if (realActivity != null) {
-                markSessionLocked(realActivity.getPackageName(), task.effectiveUid);
+                removeUnlockedApp(realActivity.getPackageName(), task.effectiveUid);
             }
         }
     }
 
     @Override
     public void onAppDied(String packageName, int userId) {
-        if (SANDBOX_PACKAGE.equals(packageName)) {
-            synchronized (mPendingUnlocks) {
-                if (!mPendingUnlocks.isEmpty()) {
-                    Slog.d(TAG, "onAppDied: clearing " + mPendingUnlocks.size() + " pending unlocks");
-                    mPendingUnlocks.clear();
-                }
-            }
-            return;
-        }
         if (mLockBehavior == LOCK_BEHAVIOR_ON_KILL) {
-            markSessionLocked(packageName, userId);
+            removeUnlockedApp(packageName, userId);
         }
     }
 
-    private static String sessionKey(int userId, String packageName) {
-        return userId + ":" + packageName;
-    }
-
-    private static String sessionKey(ActivityRecord r) {
-        return sessionKey(r.mUserId, r.packageName);
-    }
-
-    private void markSessionUnlocked(String packageName, int userId) {
-        String key = sessionKey(userId, packageName);
-        if (mUnlockedApps.add(key)) {
+    private void addUnlockedApp(String packageName, int userId) {
+        String key = userId + ":" + packageName;
+        if (!mUnlockedApps.contains(key)) {
+            mUnlockedApps.add(key);
             mUnlockTimestamps.put(key, SystemClock.elapsedRealtime());
-            Slog.d(TAG, "markSessionUnlocked: " + packageName + " userId=" + userId);
-            notifyAppUnlocked(packageName, userId);
+            notifyAppLockStateChanged(packageName, false);
+            Slog.d(TAG, "addUnlockedApp: " + packageName + " userId=" + userId);
         }
     }
 
-    private void notifyAppUnlocked(String packageName, int userId) {
-        final int count = mAppSessionListeners.beginBroadcast();
-        for (int i = 0; i < count; i++) {
-            try {
-                mAppSessionListeners.getBroadcastItem(i).onAppUnlocked(packageName, userId);
-            } catch (RemoteException e) {
-                Slog.w(TAG, "Failed to notify app session listener", e);
-            }
-        }
-        mAppSessionListeners.finishBroadcast();
-    }
-
-    private void markSessionLocked(String packageName, int userId) {
-        String key = sessionKey(userId, packageName);
-        if (mUnlockedApps.remove(key)) {
+    private void removeUnlockedApp(String packageName, int userId) {
+        String key = userId + ":" + packageName;
+        if (mUnlockedApps.contains(key)) {
+            mUnlockedApps.remove(key);
             mUnlockTimestamps.remove(key);
             cancelTimeoutLock(key);
-            Slog.d(TAG, "markSessionLocked: " + packageName + " userId=" + userId);
-            notifyAppLocked(packageName, userId);
-        }
-    }
-
-    private void notifyAppLocked(String packageName, int userId) {
-        final int count = mAppSessionListeners.beginBroadcast();
-        for (int i = 0; i < count; i++) {
-            try {
-                mAppSessionListeners.getBroadcastItem(i).onAppLocked(packageName, userId);
-            } catch (RemoteException e) {
-                Slog.w(TAG, "Failed to notify app session listener (locked)", e);
-            }
-        }
-        mAppSessionListeners.finishBroadcast();
-    }
-
-    private void lockAllSessionsAndNotify() {
-        if (mUnlockedApps.isEmpty()) return;
-        String[] keys = mUnlockedApps.toArray(new String[0]);
-        mUnlockedApps.clear();
-        mUnlockTimestamps.clear();
-        clearAllTimeouts();
-        for (String key : keys) {
-            int colon = key.indexOf(':');
-            if (colon <= 0 || colon >= key.length() - 1) continue;
-            try {
-                int userId = Integer.parseInt(key.substring(0, colon));
-                String pkg = key.substring(colon + 1);
-                notifyAppLocked(pkg, userId);
-            } catch (NumberFormatException ignored) { }
+            notifyAppLockStateChanged(packageName, true);
+            Slog.d(TAG, "removeUnlockedApp: " + packageName + " userId=" + userId);
         }
     }
 
@@ -989,7 +898,7 @@ public class AxSandboxService extends IAxSandboxManager.Stub implements IAxSandb
         Runnable r = () -> {
             synchronized (mAtms.mGlobalLock) {
                 ActivityRecord top = mAtms.mRootWindowContainer.getTopResumedActivity();
-                String topKey = (top != null) ? sessionKey(top) : null;
+                String topKey = (top != null) ? (top.mUserId + ":" + top.packageName) : null;
 
                 if (!key.equals(topKey)) {
                     int index = key.indexOf(":");
@@ -997,7 +906,7 @@ public class AxSandboxService extends IAxSandboxManager.Stub implements IAxSandb
                         try {
                             int userId = Integer.parseInt(key.substring(0, index));
                             String packageName = key.substring(index + 1);
-                            markSessionLocked(packageName, userId);
+                            removeUnlockedApp(packageName, userId);
                         } catch (NumberFormatException ignored) {}
                     }
                 }
@@ -1084,7 +993,7 @@ public class AxSandboxService extends IAxSandboxManager.Stub implements IAxSandb
                     && task.isVisible()) {
                 ActivityRecord r = task.topRunningActivityLocked();
                 if (isAppLocked(r)) {
-                    markSessionUnlocked(r.packageName, r.mUserId);
+                    addUnlockedApp(r.packageName, r.mUserId);
                 }
             }
         });
@@ -1099,7 +1008,7 @@ public class AxSandboxService extends IAxSandboxManager.Stub implements IAxSandb
                     && task.isVisible()) {
                 ActivityRecord r = task.topRunningActivityLocked();
                 if (isAppLocked(r)) {
-                    markSessionUnlocked(r.packageName, r.mUserId);
+                    addUnlockedApp(r.packageName, r.mUserId);
                 }
             }
         });

@@ -288,7 +288,7 @@ public class StatusBarNotificationActivityStarter implements NotificationActivit
     public void onNotificationClicked(@NonNull NotificationEntry entry,
             @NonNull ExpandableNotificationRow row) {
         String packageName = entry.getSbn().getPackageName();
-        if (mAxAppLockerHelper.getState(packageName).needsAuth()) {
+        if (mAxAppLockerHelper.isAppLockedWithoutCache(packageName)) {
             int userId = entry.getSbn().getUserId();
             mAxAppLockerHelper.promptUnlock(packageName, userId);
             return;
