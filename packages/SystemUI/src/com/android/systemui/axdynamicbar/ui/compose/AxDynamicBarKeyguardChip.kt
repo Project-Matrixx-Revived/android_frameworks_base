@@ -878,12 +878,20 @@ private fun AospKeyguardChipText(
 
 @Composable
 private fun AospKeyguardTimerText(content: OngoingActivityChipModel.Content.Timer, color: Color, modifier: Modifier) {
-    // A17: Chronometer API changed; count up from when the chip appeared. TODO: read content.value.
-    val start = remember(content.value) { content.timeSource.elapsedRealtime() }
-    var elapsedMs by remember(content.value) { mutableLongStateOf(0L) }
+    // A17: show the real Chronometer value (running up/down, or paused).
+    fun currentMs(): Long = when (val v = content.value) {
+        is com.android.systemui.statusbar.chips.ui.model.Chronometer.Running -> {
+            val event = v.eventTime.asElapsedRealtime(content.timeSource)
+            val now = content.timeSource.elapsedRealtime()
+            (if (v.isCountdown) event - now else now - event).coerceAtLeast(0L)
+        }
+        is com.android.systemui.statusbar.chips.ui.model.Chronometer.Paused -> v.atDuration.toMillis().coerceAtLeast(0L)
+    }
+    var elapsedMs by remember(content.value) { mutableLongStateOf(currentMs()) }
     LaunchedEffect(content.value) {
         while (true) {
-            elapsedMs = (content.timeSource.elapsedRealtime() - start).coerceAtLeast(0L)
+            elapsedMs = currentMs()
+            if (content.value is com.android.systemui.statusbar.chips.ui.model.Chronometer.Paused) break
             delay(1000L)
         }
     }
