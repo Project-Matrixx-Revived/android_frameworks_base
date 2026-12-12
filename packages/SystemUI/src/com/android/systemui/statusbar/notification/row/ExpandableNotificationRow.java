@@ -410,7 +410,7 @@ public class ExpandableNotificationRow extends ActivatableNotificationView
     }
 
     private void toggleExpansionState(View v, boolean shouldLogExpandClickMetric) {
-        if (doesNotificationNeedAuth() && !isOnKeyguard()) {
+        if (doesNotificationNeedAuth()) {
             promptAppUnlock();
             return;
         }
