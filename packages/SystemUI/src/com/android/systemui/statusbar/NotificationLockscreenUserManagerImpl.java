@@ -99,7 +99,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 
 import javax.inject.Inject;
-import com.android.systemui.applocker.AxAppLockerHelper;
 
 /**
  * Handles keeping track of the current user, profiles, and various things related to hiding
@@ -317,7 +316,6 @@ public class NotificationLockscreenUserManagerImpl implements
     protected ContentObserver mSettingsObserver;
 
     private final Lazy<DeviceUnlockedInteractor> mDeviceUnlockedInteractorLazy;
-    private final AxAppLockerHelper mAxAppLockerHelper;
 
     @Inject
     public NotificationLockscreenUserManagerImpl(Context context,
@@ -342,8 +340,7 @@ public class NotificationLockscreenUserManagerImpl implements
             Lazy<DeviceUnlockedInteractor> deviceUnlockedInteractorLazy,
             Lazy<KeyguardInteractor> keyguardInteractor,
             Lazy<WifiRepository> wifiRepository,
-            @Background CoroutineScope coroutineScope,
-            AxAppLockerHelper axAppLockerHelper
+            @Background CoroutineScope coroutineScope
     ) {
         mContext = context;
         mMainExecutor = mainExecutor;
@@ -365,7 +362,6 @@ public class NotificationLockscreenUserManagerImpl implements
         mKeyguardStateController = keyguardStateController;
         mFeatureFlags = featureFlags;
         mDeviceUnlockedInteractorLazy = deviceUnlockedInteractorLazy;
-        mAxAppLockerHelper = axAppLockerHelper;
 
         mLockScreenUris.add(SHOW_LOCKSCREEN);
         mLockScreenUris.add(SHOW_PRIVATE_LOCKSCREEN);
@@ -729,10 +725,6 @@ public class NotificationLockscreenUserManagerImpl implements
      */
     public @RedactionType int getRedactionType(NotificationEntry ent) {
         int userId = ent.getSbn().getUserId();
-
-        if (mAxAppLockerHelper.isAppLocked(ent.getSbn().getPackageName())) {
-            return REDACTION_TYPE_PUBLIC;
-        }
 
         boolean isCurrentUserRedactingNotifs =
                 !userAllowsPrivateNotificationsInPublic(mCurrentUserId);
