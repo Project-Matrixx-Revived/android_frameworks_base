@@ -310,4 +310,16 @@
     <string name="smart_pixels_percent_format"><xliff:g id="percent" example="25">%d</xliff:g>%%</string>
     <string name="status_bar_hd_calling">HD calling (VoLTE/VoNR)</string>
     <string name="status_bar_vowifi">Wi-Fi calling (VoWiFi)</string>
+    <!-- Dynamic Bar (crDroid) -->
+    <string name="ax_dynamic_bar_call">Call</string>
+    <string name="ax_dynamic_bar_call_mute">Mute</string>
+    <string name="ax_dynamic_bar_call_speaker">Speaker</string>
+    <string name="ax_dynamic_bar_charger_current">Current</string>
+    <string name="ax_dynamic_bar_charger_power">Power</string>
+    <string name="ax_dynamic_bar_charger_temperature">Temp</string>
+    <string name="ax_dynamic_bar_charger_voltage">Voltage</string>
+    <string name="ax_dynamic_bar_earbuds_case">Case</string>
+    <string name="ax_dynamic_bar_kill_app">Kill app</string>
+    <string name="ax_dynamic_bar_left_earbud">Left earbud</string>
+    <string name="ax_dynamic_bar_right_earbud">Right earbud</string>
 </resources>

@@ -70,6 +70,11 @@ import com.android.compose.modifiers.thenIf
 import com.android.compose.theme.PlatformTheme
 import com.android.compose.theme.colorAttr
 import com.android.systemui.Flags
+import com.android.systemui.axdynamicbar.ui.AxDynamicBarChipViewModel
+import com.android.systemui.axdynamicbar.shared.ProvideIslandHaptics
+import com.android.systemui.axdynamicbar.ui.compose.AxDynamicBarChip
+import com.android.systemui.axdynamicbar.ui.compose.AxDynamicBarIslandHost
+import com.android.systemui.axdynamicbar.ui.compose.rememberIslandHole
 import com.android.systemui.clock.ClockModernization
 import com.android.systemui.clock.ui.composable.Clock
 import com.android.systemui.clock.ui.viewmodel.AmPmStyle
@@ -93,8 +98,6 @@ import com.android.systemui.res.R
 import com.android.systemui.scene.ui.view.WindowRootView
 import com.android.systemui.shade.ui.composable.VariableDayDate
 import com.android.systemui.statusbar.StatusBarAlwaysUseRegionSampling
-import com.android.systemui.axdynamicbar.ui.AxDynamicBarChipViewModel
-import com.android.systemui.axdynamicbar.ui.compose.AxDynamicBarChip
 import com.android.systemui.statusbar.chips.ui.compose.OngoingActivityChips
 import com.android.systemui.statusbar.core.NewStatusBarIcons
 import com.android.systemui.statusbar.core.StatusBarEventForwardingModernization
@@ -280,6 +283,7 @@ fun StatusBarRoot(
                     axDynamicBarChipViewModel = axDynamicBarChipViewModel,
                     context = context,
                 )
+                addDynamicBarIsland(phoneStatusBarView, axDynamicBarChipViewModel, context)
 
                 touchableExclusionRegionDisposableHandle =
                     HomeStatusBarTouchExclusionRegionBinder.bind(
@@ -397,6 +401,44 @@ fun StatusBarRoot(
             headlineComposer.Content(headlineViewModel, modifier = Modifier.align(Alignment.Center))
         }
     }
+}
+
+/** Adds the Dynamic Bar island drawn over a centred camera cutout. */
+private fun addDynamicBarIsland(
+    phoneStatusBarView: PhoneStatusBarView,
+    viewModel: AxDynamicBarChipViewModel,
+    context: Context,
+) {
+    val composeView =
+        ComposeView(context).apply {
+            layoutParams =
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                )
+            clipChildren = false
+            clipToPadding = false
+            setContent {
+                val enabled by viewModel.isEnabled.collectAsState()
+                if (enabled) {
+                    val islandWidth by viewModel.islandReservedWidthPx.collectAsState()
+                    DisposableEffect(islandWidth) {
+                        phoneStatusBarView.setIslandWidth(islandWidth)
+                        onDispose { phoneStatusBarView.setIslandWidth(0) }
+                    }
+                    DisposableEffect(Unit) {
+                        phoneStatusBarView.setIslandHitTest(viewModel::isIslandSwipeTarget)
+                        onDispose { phoneStatusBarView.setIslandHitTest(null) }
+                    }
+                    PlatformTheme {
+                        ProvideIslandHaptics(viewModel.hapticsEnabled) {
+                            AxDynamicBarIslandHost(viewModel)
+                        }
+                    }
+                }
+            }
+        }
+    phoneStatusBarView.addView(composeView)
 }
 
 /** Adds the composable chips shown on the start side of the status bar. */
@@ -521,7 +563,7 @@ private fun addStartSideComposable(
                     }
 
                 val axEnabled by axDynamicBarChipViewModel.interactor.settings.isEnabled.collectAsState()
-                if (axEnabled) {
+                if (axEnabled && rememberIslandHole(axDynamicBarChipViewModel) == null) {
                     AxDynamicBarChip(
                         viewModel = axDynamicBarChipViewModel,
                         modifier = Modifier.widthIn(max = chipsMaxWidth),

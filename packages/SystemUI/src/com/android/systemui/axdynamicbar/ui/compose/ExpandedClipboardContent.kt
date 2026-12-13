@@ -18,6 +18,7 @@ package com.android.systemui.axdynamicbar.ui.compose
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,6 +41,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,61 +54,74 @@ import com.android.systemui.axdynamicbar.shared.IslandActions
 import com.android.systemui.axdynamicbar.shared.*
 import com.android.systemui.res.R
 
+private const val MAX_PREVIEW_DISPLAY_CHARS = 500
+
+private fun IslandEvent.ClipboardItem.isCurrentClip(event: IslandEvent.Clipboard): Boolean =
+    isImage == event.isImage &&
+        if (isImage) imageUri != null && imageUri == event.imageUri
+        else preview == event.preview
+
 @Composable
 internal fun ClipboardExpanded(event: IslandEvent.Clipboard, interactor: IslandActions) {
-    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(SpaceLg)) {
+    val current = event.items.firstOrNull { it.isCurrentClip(event) }
+    val older = event.items.filter { it !== current }
+
+    val tint = IslandTone.ACCENT.tint
+
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(SpaceMd)) {
+        // Plain header row with the tile's actions inline, instead of a tinted panel nested in the
+        // frosted card plus a separate 48 dp action band underneath.
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(ShapeLg)
-                .background(IndigoAccent.copy(alpha = AlphaFaint))
-                .padding(SpaceXxl),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(SpaceMd),
         ) {
-            Icon(Icons.Filled.ContentCopy, null, tint = IndigoAccent, modifier = Modifier.size(22.dp))
-            Spacer(Modifier.width(SpaceLg))
+            Box(
+                modifier = Modifier.size(SizeIconBadge).clip(ShapeCompact)
+                    .background(tint.copy(alpha = AlphaIconBg)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Filled.ContentCopy, null, tint = tint, modifier = Modifier.size(16.dp))
+            }
             Text(
                 stringResource(if (event.isImage) R.string.ax_dynamic_bar_image_copied else R.string.ax_dynamic_bar_copied),
                 color = OnCardText,
                 style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.weight(1f),
             )
-        }
-
-        if (event.items.isNotEmpty()) {
-            Column(verticalArrangement = Arrangement.spacedBy(SpaceMd)) {
-                event.items.forEach { item ->
-                    ClipboardStashItem(item, interactor)
-                }
-            }
-        } else {
-            ClipboardSingleItem(event, interactor)
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(SpaceMd),
-        ) {
             if (event.items.isNotEmpty()) {
-                ActionChip(
-                    label = stringResource(R.string.ax_dynamic_bar_clear_all),
+                ActionIconButton(
                     icon = Icons.Filled.DeleteSweep,
-                    color = IndigoAccent,
-                    bg = IndigoAccent.copy(alpha = AlphaIconBg),
-                    modifier = Modifier.weight(1f),
+                    tint = tint,
+                    bg = tint.copy(alpha = AlphaIconBg),
+                    contentDescription = stringResource(R.string.ax_dynamic_bar_clear_all),
                     onClick = {
                         event.items.forEach { interactor.removeClipboardItem(it.id) }
                         interactor.dismissEvent(event)
                     },
                 )
             }
-            ActionChip(
-                label = stringResource(R.string.ax_dynamic_bar_dismiss),
+            ActionIconButton(
                 icon = Icons.Filled.Close,
-                color = IndigoAccent,
-                bg = IndigoAccent.copy(alpha = AlphaIconBg),
-                modifier = Modifier.weight(1f),
+                tint = tint,
+                bg = tint.copy(alpha = AlphaIconBg),
+                contentDescription = stringResource(R.string.ax_dynamic_bar_dismiss),
                 onClick = { interactor.dismissEvent(event) },
             )
+        }
+
+        if (event.isImage) {
+            if (current != null) ClipboardStashItem(current, interactor)
+        } else {
+            ClipboardSingleItem(event, interactor)
+        }
+
+        if (older.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(SpaceMd)) {
+                older.forEach { item ->
+                    key(item.id) { ClipboardStashItem(item, interactor) }
+                }
+            }
         }
     }
 }
@@ -115,15 +131,18 @@ private fun ClipboardStashItem(
     item: IslandEvent.ClipboardItem,
     interactor: IslandActions,
 ) {
+    val copy: () -> Unit = {
+        val uri = item.imageUri
+        if (item.isImage && uri != null) interactor.copyUriToClipboard(uri)
+        else interactor.copyToClipboard(item.preview)
+    }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(ShapeSm)
-            .background(DarkCard)
-            .clickable {
-                if (item.isImage && item.imageUri != null) interactor.copyUriToClipboard(item.imageUri)
-                else interactor.copyToClipboard(item.preview)
-            }
+            .background(DarkCard.copy(alpha = AlphaGlass))
+            .clickable(onClick = copy)
             .padding(SpaceLg),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(SpaceLg),
@@ -133,20 +152,20 @@ private fun ClipboardStashItem(
                 modifier = Modifier
                     .size(SizeCompactIcon)
                     .clip(ShapeCompact)
-                    .background(IndigoAccent.copy(alpha = AlphaIconBg)),
+                    .background(IslandTone.ACCENT.tint.copy(alpha = AlphaIconBg)),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Filled.Photo, null, tint = IndigoAccent, modifier = Modifier.size(18.dp))
+                Icon(Icons.Filled.Photo, null, tint = IslandTone.ACCENT.tint, modifier = Modifier.size(18.dp))
             }
         } else if (item.isUrl) {
             Box(
                 modifier = Modifier
                     .size(SizeCompactIcon)
                     .clip(ShapeCompact)
-                    .background(IndigoAccent.copy(alpha = AlphaIconBg)),
+                    .background(IslandTone.ACCENT.tint.copy(alpha = AlphaIconBg)),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Filled.Link, null, tint = IndigoAccent, modifier = Modifier.size(18.dp))
+                Icon(Icons.Filled.Link, null, tint = IslandTone.ACCENT.tint, modifier = Modifier.size(18.dp))
             }
         }
 
@@ -160,7 +179,7 @@ private fun ClipboardStashItem(
                 )
                 if (item.preview.isNotEmpty()) {
                     Text(
-                        item.preview,
+                        item.preview.take(MAX_PREVIEW_DISPLAY_CHARS),
                         color = SubtleGray,
                         style = MaterialTheme.typography.labelSmall,
                         maxLines = 1,
@@ -169,7 +188,7 @@ private fun ClipboardStashItem(
                 }
             } else {
                 Text(
-                    item.preview,
+                    item.preview.take(MAX_PREVIEW_DISPLAY_CHARS),
                     color = OnCardText,
                     style = MaterialTheme.typography.bodySmall,
                     maxLines = 2,
@@ -180,14 +199,11 @@ private fun ClipboardStashItem(
 
         Icon(
             Icons.Filled.ContentCopy,
-            null,
-            tint = IndigoAccent,
+            contentDescription = stringResource(android.R.string.copy),
+            tint = IslandTone.ACCENT.tint,
             modifier = Modifier
                 .size(SizeIconSm)
-                .clickable {
-                    if (item.isImage && item.imageUri != null) interactor.copyUriToClipboard(item.imageUri)
-                    else interactor.copyToClipboard(item.preview)
-                },
+                .clickable(onClick = copy),
         )
     }
 }
@@ -195,15 +211,16 @@ private fun ClipboardStashItem(
 @Composable
 private fun ClipboardSingleItem(event: IslandEvent.Clipboard, interactor: IslandActions) {
     if (event.preview.isNotEmpty()) {
+        val copy: () -> Unit = {
+            interactor.copyToClipboard(event.preview)
+            interactor.collapseIsland()
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(ShapeSm)
-                .background(DarkCard)
-                .clickable {
-                    interactor.copyToClipboard(event.preview)
-                    interactor.collapseIsland()
-                }
+                .background(DarkCard.copy(alpha = AlphaGlass))
+                .clickable(onClick = copy)
                 .padding(SpaceLg),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(SpaceLg),
@@ -213,14 +230,14 @@ private fun ClipboardSingleItem(event: IslandEvent.Clipboard, interactor: Island
                     modifier = Modifier
                         .size(SizeCompactIcon)
                         .clip(ShapeCompact)
-                        .background(IndigoAccent.copy(alpha = AlphaIconBg)),
+                        .background(IslandTone.ACCENT.tint.copy(alpha = AlphaIconBg)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Filled.Link, null, tint = IndigoAccent, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Filled.Link, null, tint = IslandTone.ACCENT.tint, modifier = Modifier.size(18.dp))
                 }
             }
             Text(
-                event.preview,
+                event.preview.take(MAX_PREVIEW_DISPLAY_CHARS),
                 color = OnCardText,
                 style = MaterialTheme.typography.bodySmall,
                 maxLines = 4,
@@ -229,15 +246,12 @@ private fun ClipboardSingleItem(event: IslandEvent.Clipboard, interactor: Island
             )
             Icon(
                 Icons.Filled.ContentCopy,
-                null,
-                tint = IndigoAccent,
+                contentDescription = stringResource(android.R.string.copy),
+                tint = IslandTone.ACCENT.tint,
                 modifier = Modifier
                     .size(SizeIconSm)
                     .wrapContentWidth()
-                    .clickable {
-                        interactor.copyToClipboard(event.preview)
-                        interactor.collapseIsland()
-                    },
+                    .clickable(onClick = copy),
             )
         }
     }
@@ -246,9 +260,10 @@ private fun ClipboardSingleItem(event: IslandEvent.Clipboard, interactor: Island
         ActionChip(
             label = stringResource(R.string.ax_dynamic_bar_open),
             icon = Icons.Filled.Link,
-            color = IndigoAccent,
-            bg = IndigoAccent.copy(alpha = AlphaIconBg),
+            color = IslandTone.ACCENT.tint,
+            bg = IslandTone.ACCENT.tint.copy(alpha = AlphaIconBg),
             modifier = Modifier.fillMaxWidth(),
+            compact = true,
             onClick = {
                 interactor.openUrl(event.preview)
                 interactor.collapseIsland()
@@ -264,14 +279,16 @@ internal fun RowScope.CompactClipboardRow(
 ) {
     Box(
         modifier =
-            Modifier.size(SizeCompactIcon).clip(ShapeCompact).background(BlueAccent.copy(alpha = AlphaIconBg)),
+            Modifier.size(SizeCompactIcon).clip(ShapeCompact).background(IslandTone.ACCENT.tint.copy(alpha = AlphaIconBg)),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(Icons.Filled.ContentCopy, null, tint = BlueAccent, modifier = Modifier.size(18.dp))
+        Icon(Icons.Filled.ContentCopy, null, tint = IslandTone.ACCENT.tint, modifier = Modifier.size(18.dp))
     }
     Spacer(Modifier.width(SpaceLg))
     Text(
-        event.preview.ifEmpty { stringResource(if (event.isImage) R.string.ax_dynamic_bar_image_copied else R.string.ax_dynamic_bar_copied) },
+        event.preview.take(MAX_PREVIEW_DISPLAY_CHARS).ifEmpty {
+            stringResource(if (event.isImage) R.string.ax_dynamic_bar_image_copied else R.string.ax_dynamic_bar_copied)
+        },
         color = OnCardText,
         style = MaterialTheme.typography.bodySmall,
         maxLines = 1,
@@ -279,14 +296,17 @@ internal fun RowScope.CompactClipboardRow(
         modifier = Modifier.weight(1f),
     )
     Spacer(Modifier.width(SpaceMd))
+    val interaction = remember { MutableInteractionSource() }
     Surface(
         onClick = { interactor.dismissEvent(event) },
         shape = ShapeChip,
-        color = IndigoAccent.copy(alpha = AlphaIconBg),
+        color = IslandTone.ACCENT.tint.copy(alpha = AlphaIconBg),
+        modifier = Modifier.pressScale(interaction),
+        interactionSource = interaction,
     ) {
         Text(
             stringResource(R.string.ax_dynamic_bar_dismiss),
-            color = IndigoAccent,
+            color = IslandTone.ACCENT.tint,
             style = MaterialTheme.typography.labelSmall,
             modifier = Modifier.padding(horizontal = SpaceLg, vertical = SpaceSm),
         )

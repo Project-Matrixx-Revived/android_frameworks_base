@@ -1,9 +1,13 @@
 package com.android.systemui.axdynamicbar.data.source
 
 import android.app.ActivityManager
+import android.app.ActivityTaskManager
+import android.app.IActivityManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.RemoteException
+import android.os.UserHandle
 import android.util.Log
 import com.android.systemui.axdynamicbar.model.IslandEvent
 import com.android.systemui.dagger.SysUISingleton
@@ -20,13 +24,14 @@ class AppTrackingIslandManager @Inject constructor(@Application private val cont
     companion object {
         private const val TAG = "AppTrackingIslandManager"
         private const val MAX_RECENT = 8
+        private const val MAX_LAUNCHER_CACHE = 128
     }
 
     private val _appSwitchEvent = MutableStateFlow<IslandEvent.AppSwitch?>(null)
     val appSwitchEvent: StateFlow<IslandEvent.AppSwitch?> = _appSwitchEvent.asStateFlow()
 
     private val recentApps = mutableListOf<IslandEvent.RecentApp>()
-    private var listening = false
+    @Volatile private var listening = false
     private var launcherPackage: String? = null
     private val activityManager by lazy {
         context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
@@ -50,6 +55,7 @@ class AppTrackingIslandManager @Inject constructor(@Application private val cont
     private val listener =
         object : TaskStackChangeListener {
             override fun onTaskMovedToFront(taskInfo: ActivityManager.RunningTaskInfo) {
+                if (!listening) return
                 val topActivity = taskInfo.topActivity ?: return
                 val pkg = topActivity.packageName
                 if (
@@ -71,21 +77,25 @@ class AppTrackingIslandManager @Inject constructor(@Application private val cont
                 val leavingPkg = currentForegroundPkg
                 currentForegroundPkg = pkg
 
+                val known = synchronized(recentApps) { recentApps.firstOrNull { it.packageName == pkg } }
+
                 val appName =
-                    try {
-                        context.packageManager
-                            .getApplicationLabel(context.packageManager.getApplicationInfo(pkg, 0))
-                            .toString()
-                    } catch (_: Exception) {
-                        pkg
-                    }
+                    known?.appName
+                        ?: try {
+                            context.packageManager
+                                .getApplicationLabel(context.packageManager.getApplicationInfo(pkg, 0))
+                                .toString()
+                        } catch (_: Exception) {
+                            pkg
+                        }
 
                 val appIcon =
-                    try {
-                        context.packageManager.getApplicationIcon(pkg)
-                    } catch (_: Exception) {
-                        null
-                    }
+                    known?.appIcon
+                        ?: try {
+                            context.packageManager.getApplicationIcon(pkg)
+                        } catch (_: Exception) {
+                            null
+                        }
 
                 val app =
                     IslandEvent.RecentApp(
@@ -97,15 +107,21 @@ class AppTrackingIslandManager @Inject constructor(@Application private val cont
                     )
 
                 synchronized(recentApps) {
+                    if (!listening) return
                     recentApps.removeAll { it.packageName == pkg }
                     recentApps.add(0, app)
                     while (recentApps.size > MAX_RECENT) recentApps.removeLast()
 
-                    if (++switchesSincePrune >= 3) {
+                    if (++switchesSincePrune >= MAX_RECENT) {
                         switchesSincePrune = 0
-                        val runningTaskIds =
-                            activityManager.getRunningTasks(MAX_RECENT).map { it.taskId }.toSet()
-                        recentApps.removeAll { it.taskId !in runningTaskIds }
+                        try {
+                            val runningTaskIds =
+                                activityManager.getRunningTasks(MAX_RECENT + 12)
+                                    .mapTo(HashSet()) { it.taskId }
+                            recentApps.removeAll { it.taskId !in runningTaskIds }
+                        } catch (e: Exception) {
+                            Log.w(TAG, "Unable to prune recent tasks", e)
+                        }
                     }
 
                     val newPreviousApp =
@@ -128,7 +144,9 @@ class AppTrackingIslandManager @Inject constructor(@Application private val cont
             }
 
             override fun onTaskRemoved(taskId: Int) {
+                if (!listening) return
                 synchronized(recentApps) {
+                    if (!listening) return
                     val removed = recentApps.removeAll { it.taskId == taskId }
                     if (removed) emitEvent()
                 }
@@ -138,6 +156,8 @@ class AppTrackingIslandManager @Inject constructor(@Application private val cont
     fun startListening() {
         if (listening) return
         listening = true
+        currentForegroundPkg = null
+        switchesSincePrune = 0
         launcherPackage = resolveLauncherPackage()
         TaskStackChangeListeners.getInstance().registerTaskStackListener(listener)
     }
@@ -145,7 +165,9 @@ class AppTrackingIslandManager @Inject constructor(@Application private val cont
     fun stopListening() {
         if (!listening) return
         listening = false
-        launcherIntentCache.clear()
+        currentForegroundPkg = null
+        switchesSincePrune = 0
+        synchronized(launcherIntentCache) { launcherIntentCache.clear() }
         TaskStackChangeListeners.getInstance().unregisterTaskStackListener(listener)
         synchronized(recentApps) {
             recentApps.clear()
@@ -169,7 +191,17 @@ class AppTrackingIslandManager @Inject constructor(@Application private val cont
     }
 
     fun switchToApp(taskId: Int) {
+        if (!listening || taskId < 0) return
+        val tracked = synchronized(recentApps) {
+            recentApps.firstOrNull { it.taskId == taskId }
+                ?: _appSwitchEvent.value?.previousApp?.takeIf { it.taskId == taskId }
+        } ?: return
         try {
+            val running = activityManager.getRunningTasks(100)
+                .firstOrNull { it.taskId == taskId } ?: return
+            if (running.baseActivity?.packageName != tracked.packageName &&
+                running.topActivity?.packageName != tracked.packageName
+            ) return
             activityManager.moveTaskToFront(taskId, 0)
         } catch (e: Exception) {
             Log.w(TAG, "Failed to switch to task $taskId", e)
@@ -180,9 +212,53 @@ class AppTrackingIslandManager @Inject constructor(@Application private val cont
         }
     }
 
-    private val launcherIntentCache = HashMap<String, Boolean>()
+    fun killApp(taskId: Int) {
+        synchronized(recentApps) {
+            val app = recentApps.find { it.taskId == taskId } ?: return
+            val pkg = app.packageName
 
-    private fun hasLauncherIntent(pkg: String): Boolean =
+            try {
+                val atm = ActivityTaskManager.getService()
+                if (atm.lockTaskModeState == ActivityManager.LOCK_TASK_MODE_PINNED) {
+                    Log.w(TAG, "Cannot kill app while in pinned lock task mode")
+                    return
+                }
+
+                val am = ActivityManager.getService() as IActivityManager
+                am.forceStopPackage(pkg, UserHandle.myUserId())
+                am.removeTask(taskId)
+            } catch (e: RemoteException) {
+                Log.w(TAG, "Failed to kill app $pkg (task $taskId)", e)
+            } catch (e: SecurityException) {
+                Log.w(TAG, "Failed to kill app $pkg (task $taskId)", e)
+            }
+
+            recentApps.removeAll { it.taskId == taskId }
+            if (pkg == currentForegroundPkg) currentForegroundPkg = null
+
+            val newPreviousApp =
+                if (_appSwitchEvent.value?.previousApp?.taskId == taskId) null
+                else _appSwitchEvent.value?.previousApp
+
+            val event =
+                if (recentApps.isNotEmpty())
+                    IslandEvent.AppSwitch(
+                        recentApps = recentApps.toList(),
+                        previousApp = newPreviousApp,
+                    )
+                else null
+            logEvent("kill task=$taskId pkg=$pkg", event)
+            _appSwitchEvent.value = event
+        }
+    }
+
+    private val launcherIntentCache =
+        object : LinkedHashMap<String, Boolean>(MAX_LAUNCHER_CACHE, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Boolean>?): Boolean =
+                size > MAX_LAUNCHER_CACHE
+        }
+
+    private fun hasLauncherIntent(pkg: String): Boolean = synchronized(launcherIntentCache) {
         launcherIntentCache.getOrPut(pkg) {
             val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(pkg)
             try {
@@ -191,6 +267,7 @@ class AppTrackingIslandManager @Inject constructor(@Application private val cont
                 false
             }
         }
+    }
 
     private fun resolveLauncherPackage(): String? =
         try {
