@@ -18,6 +18,8 @@ import com.android.systemui.axdynamicbar.model.RecordingState
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.util.ScrimUtils
+import com.axion.applocker.AxAppLockerHelper
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -34,6 +36,7 @@ class NotificationIslandManager
 constructor(
     @Application private val context: Context,
     @Application private val applicationScope: CoroutineScope,
+    private val appLocker: AxAppLockerHelper,
 ) {
     companion object {
         private const val TAG = "NotificationIslandManager"
@@ -137,9 +140,51 @@ constructor(
     private var timerOriginalDurationMs: Long = 0L
     private var stopwatchNotificationKey: String? = null
 
+    // Sandbox app lock: notifications seen per key, and keys whose pills are hidden
+    // because their app is locked.
+    private val trackedSbns = ConcurrentHashMap<String, StatusBarNotification>()
+    private val hiddenForLock: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    @Volatile private var hidingForLock = false
+
+    private fun isAppLocked(sbn: StatusBarNotification): Boolean {
+        val pkg = sbn.packageName ?: return false
+        return try {
+            appLocker.needsAuth(pkg, sbn.user.identifier)
+        } catch (e: RuntimeException) {
+            false
+        }
+    }
+
+    /** Takes down every pill for this notification without forgetting the notification. */
+    private fun hideForLock(sbn: StatusBarNotification) {
+        hidingForLock = true
+        try {
+            scrimListener.onNotificationRemoved(sbn)
+        } finally {
+            hidingForLock = false
+        }
+    }
+
+    init {
+        appLocker.addRefreshListener {
+            for (sbn in trackedSbns.values.toList()) {
+                val locked = isAppLocked(sbn)
+                if (locked && hiddenForLock.add(sbn.key)) {
+                    hideForLock(sbn)
+                } else if (!locked && hiddenForLock.remove(sbn.key)) {
+                    scrimListener.onNotificationPosted(sbn)
+                }
+            }
+        }
+    }
+
     private val scrimListener =
         object : ScrimUtils.ScrimEventListener {
             override fun onNotificationRemoved(sbn: StatusBarNotification) {
+                if (!hidingForLock) {
+                    trackedSbns.remove(sbn.key)
+                    hiddenForLock.remove(sbn.key)
+                }
                 val pkg = sbn.packageName ?: return
                 seenNotificationKeys.remove(sbn.key)
                 seenMessagingTimestamps.remove(sbn.key)
@@ -184,6 +229,12 @@ constructor(
 
             override fun onNotificationPosted(sbn: StatusBarNotification) {
                 val pkg = sbn.packageName ?: return
+                trackedSbns[sbn.key] = sbn
+                if (isAppLocked(sbn)) {
+                    if (hiddenForLock.add(sbn.key)) hideForLock(sbn)
+                    return
+                }
+                hiddenForLock.remove(sbn.key)
                 val extras = sbn.notification?.extras ?: return
 
                 if (pkg in CLOCK_PACKAGES) {
