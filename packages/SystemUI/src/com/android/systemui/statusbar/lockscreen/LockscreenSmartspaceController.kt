@@ -132,8 +132,17 @@ constructor(
     private val weatherPlugin: BcSmartspaceDataPlugin? = optionalWeatherPlugin.orElse(null)
     private val plugin: BcSmartspaceDataPlugin? = optionalPlugin.orElse(null)
     private val configPlugin: BcSmartspaceConfigPlugin? = optionalConfigPlugin.orElse(null)
-    // A17: BcSmartspaceConfigPlugin has no members anymore.
-    private val smartspaceConfigPlugin: BcSmartspaceConfigPlugin = configPlugin ?: object : BcSmartspaceConfigPlugin {}
+    // A17 always shows the date and weather in their own views under the clock, so the main
+    // smartspace card must not add its own date/weather page (it showed the date twice).
+    private val smartspaceConfigPlugin =
+        object : BcSmartspaceConfigPlugin {
+            override val isDefaultDateWeatherDisabled: Boolean
+                get() = true
+            override val isViewPager2Enabled: Boolean
+                get() = configPlugin?.isViewPager2Enabled ?: false
+            override val isSwipeEventLoggingEnabled: Boolean
+                get() = configPlugin?.isSwipeEventLoggingEnabled ?: false
+        }
 
     // This stores recently received Smartspace pushes to be included in dumpsys.
     private val recentSmartspaceData: Deque<List<SmartspaceTarget>> = LinkedList()
@@ -409,7 +418,7 @@ constructor(
             throw RuntimeException("Cannot build view when not enabled")
         }
 
-
+        plugin?.registerConfigProvider(smartspaceConfigPlugin)
 
         val view =
             buildView(
