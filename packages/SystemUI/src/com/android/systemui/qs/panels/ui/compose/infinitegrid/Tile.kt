@@ -68,6 +68,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalConfiguration
@@ -267,7 +268,9 @@ fun ContentScope.Tile(
             TileExpandable(
                 expandable = expandable,
                 color = if (classicStyle) ({ Color.Transparent }) else ({ animatedColor }),
-                shape = tileShape,
+                // Classic tiles draw their own icon circle; clipping the whole tile to A17's
+                // round tile shape cut the label underneath at both ends.
+                shape = if (classicStyle) RectangleShape else tileShape,
                 squishiness = squishiness,
                 hapticsViewModel = hapticsViewModel,
                 modifier =
