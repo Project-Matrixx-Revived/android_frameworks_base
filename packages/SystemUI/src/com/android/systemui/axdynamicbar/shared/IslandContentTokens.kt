@@ -15,6 +15,8 @@ import android.graphics.drawable.Drawable
 import com.android.axion.blur.AxBlurSurfaceDefaults
 import com.android.axion.blur.axBlurBackground
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -174,17 +176,36 @@ internal fun Modifier.islandBlur(
     fallbackColor: Color,
     tint: Color? = null,
     alpha: Float = LocalBlurAlpha.current,
-    highlightWidth: Dp = AxBlurSurfaceDefaults.HighlightWidth,
-): Modifier =
-    axBlurBackground(
-        enabled = true,
-        fallbackColor = fallbackColor,
-        tintColor = tint ?: AxBlurSurfaceDefaults.tintColor(),
-        cornerRadius = cornerRadius,
-        alpha = alpha,
-        highlight = AxBlurSurfaceDefaults.highlightBrush(),
-        highlightWidth = highlightWidth,
+    highlightWidth: Dp = IslandHighlightWidth,
+): Modifier {
+    // MatrixxRevived: our ax_blur has no alpha or rim highlight yet, so fade the frost colours
+    // here and draw the rim as a border.
+    val a = alpha.coerceIn(0f, 1f)
+    val frost = tint ?: AxBlurSurfaceDefaults.tintColor()
+    val blurred =
+        axBlurBackground(
+            enabled = a > 0f,
+            fallbackColor = fallbackColor.copy(alpha = fallbackColor.alpha * a),
+            tintColor = frost.copy(alpha = frost.alpha * a),
+            cornerRadius = cornerRadius,
+        )
+    if (highlightWidth <= 0.dp || a <= 0f) return blurred
+    return blurred.border(highlightWidth, islandHighlightBrush(a), RoundedCornerShape(cornerRadius))
+}
+
+private val IslandHighlightWidth: Dp = 1.dp
+
+/** Glass rim: bright along the top edge, fading toward the bottom (from crDroid's ax_blur). */
+@Composable
+private fun islandHighlightBrush(alpha: Float): Brush {
+    val dark = isSystemInDarkTheme()
+    return Brush.verticalGradient(
+        listOf(
+            Color.White.copy(alpha = (if (dark) 0.20f else 0.70f) * alpha),
+            Color.White.copy(alpha = (if (dark) 0.04f else 0.15f) * alpha),
+        )
     )
+}
 
 /**
  * Emphasis tone for an island event.

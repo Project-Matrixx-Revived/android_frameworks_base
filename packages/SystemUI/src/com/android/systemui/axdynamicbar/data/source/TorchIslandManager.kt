@@ -55,6 +55,9 @@ constructor(
                 clear()
             }
 
+            // Strength changes are already followed by the level observer.
+            override fun onFlashlightStrengthChanged(level: Int) {}
+
             override fun onFlashlightAvailabilityChanged(available: Boolean) {
                 if (!listening) return
                 if (!available) {

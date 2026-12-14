@@ -112,7 +112,7 @@ constructor(
     private val mediaSessionListener = object : MediaSessionManager.MediaDataListener {
         override fun onMediaColorsChanged(color: Int) {}
 
-        override fun onAlbumArtChanged(drawable: Drawable?) {
+        override fun onAlbumArtChanged(drawable: Drawable) {
             if (!listening || sameArtwork(sessionAlbumArt, drawable)) return
             // Some players resend the cover with every update; a new drawable of the same pixels
             // would crossfade the chip icon.
