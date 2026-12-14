@@ -1371,9 +1371,15 @@ public class UdfpsController implements DozeReceiver, Dumpable {
                 .isPackageInstalled(mContext, "com.matrixx.udfps.animations")) {
             return;
         }
-        mUdfpsAnimation = new UdfpsAnimation(mContext, mWindowManager, mSensorProps,
-                mAuthController);
-        mUdfpsAnimation.updatePosition();
+        try {
+            mUdfpsAnimation = new UdfpsAnimation(mContext, mWindowManager, mSensorProps,
+                    mAuthController, mKeyguardStateController);
+            mUdfpsAnimation.updatePosition();
+        } catch (RuntimeException e) {
+            // Never take SystemUI down over the recognising animation.
+            Log.e(TAG, "Failed to set up UDFPS animation", e);
+            mUdfpsAnimation = null;
+        }
     }
 
     private void refreshUdfpsAnimation() {

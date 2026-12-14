@@ -60,8 +60,7 @@ public abstract class UdfpsIconDrawable extends Drawable {
                 mUdfpsDrawable.setCallback(null);  // Clear previous drawable callback to avoid leaks
                 mUdfpsDrawable = null;
             }
-            mUdfpsDrawable = selectedIcon == 0 ? null
-                    : loadDrawable(udfpsRes, mUdfpsIcons[selectedIcon]);
+            mUdfpsDrawable = iconFor(selectedIcon);
             invalidateSelf();
         }
     };
@@ -77,17 +76,18 @@ public abstract class UdfpsIconDrawable extends Drawable {
                 PackageManager pm = mContext.getPackageManager();
                 udfpsRes = pm.getResourcesForApplication(udfpsResourcesPackage);
                 int res = udfpsRes.getIdentifier("udfps_icons", "array", udfpsResourcesPackage);
-                mUdfpsIcons = udfpsRes.getStringArray(res);
+                mUdfpsIcons = res != 0 ? udfpsRes.getStringArray(res) : null;
                 Uri uri = Settings.System.getUriFor(Settings.System.UDFPS_ICON);
                 mContext.getContentResolver().registerContentObserver(
                         uri, false, mContentObserver, UserHandle.USER_CURRENT);
                 // Load initial value
                 int selectedIcon = Settings.System.getIntForUser(mContext.getContentResolver(),
                         Settings.System.UDFPS_ICON, 0, UserHandle.USER_CURRENT);
-                mUdfpsDrawable = selectedIcon == 0 ? null
-                        : loadDrawable(udfpsRes, mUdfpsIcons[selectedIcon]);
+                mUdfpsDrawable = iconFor(selectedIcon);
             } catch (PackageManager.NameNotFoundException e) {
                 Log.e("UdfpsIconDrawable", "UDFPS package not found", e);
+            } catch (RuntimeException e) {
+                Log.e("UdfpsIconDrawable", "Failed to load UDFPS icons", e);
             }
         }
     }
@@ -106,6 +106,17 @@ public abstract class UdfpsIconDrawable extends Drawable {
 
     Drawable getUdfpsDrawable() {
         return mUdfpsDrawable;
+    }
+
+    /** The chosen custom icon, or null for the default (index 0, bad index or missing drawable). */
+    private Drawable iconFor(int index) {
+        if (index <= 0 || mUdfpsIcons == null || index >= mUdfpsIcons.length) return null;
+        try {
+            return loadDrawable(udfpsRes, mUdfpsIcons[index]);
+        } catch (RuntimeException e) {
+            Log.e("UdfpsIconDrawable", "Failed to load UDFPS icon " + index, e);
+            return null;
+        }
     }
 
     private Drawable loadDrawable(Resources res, String resName) {
