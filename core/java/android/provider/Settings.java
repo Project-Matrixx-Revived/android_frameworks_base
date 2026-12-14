@@ -15216,6 +15216,8 @@ public final class Settings {
          * @hide
          */
         public static final String SMART_PIXEL_FILTER_PERCENT = "smart_pixel_filter_percent";
+
+        /**
          * Whether the Dynamic Bar is enabled
          * @hide
          */
