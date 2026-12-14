@@ -77,7 +77,7 @@ constructor(
     private val fingerprintDrawable: UdfpsIconDrawable = UdfpsFpIconDrawable(context)
 
     private val packageInstalled = com.android.internal.util.matrixx.Utils.isPackageInstalled(
-        context, "com.crdroid.udfps.icons"
+        context, "com.matrixx.udfps.icons"
     )
 
     init {

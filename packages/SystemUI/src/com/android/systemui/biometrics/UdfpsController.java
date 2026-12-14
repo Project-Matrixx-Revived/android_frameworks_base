@@ -24,6 +24,7 @@ import static android.hardware.biometrics.BiometricRequestConstants.REASON_AUTH_
 import static android.hardware.biometrics.BiometricRequestConstants.REASON_AUTH_KEYGUARD;
 import static android.hardware.biometrics.BiometricRequestConstants.REASON_ENROLL_ENROLLING;
 import static android.hardware.biometrics.BiometricRequestConstants.REASON_ENROLL_FIND_SENSOR;
+import static android.hardware.biometrics.BiometricSourceType.FINGERPRINT;
 
 import static com.android.internal.util.LatencyTracker.ACTION_UDFPS_ILLUMINATE;
 import static com.android.internal.util.LatencyTracker.ACTION_UDFPS_OVERLAY_ATTACHED_AFTER_GOING_TO_SLEEP;
@@ -34,9 +35,11 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.res.Configuration;
 import android.graphics.Rect;
 import android.hardware.biometrics.BiometricFingerprintConstants;
 import android.hardware.biometrics.BiometricPrompt;
+import android.hardware.biometrics.BiometricSourceType;
 import android.hardware.biometrics.SensorProperties;
 import android.hardware.display.DisplayManager;
 import android.hardware.fingerprint.FingerprintManager;
@@ -71,6 +74,7 @@ import com.android.internal.annotations.VisibleForTesting;
 import com.android.internal.logging.InstanceId;
 import com.android.internal.util.LatencyTracker;
 import com.android.keyguard.KeyguardUpdateMonitor;
+import com.android.keyguard.KeyguardUpdateMonitorCallback;
 import com.android.keyguard.UserActivityNotifier;
 import com.android.server.LocalServices;
 import com.android.systemui.Dumpable;
@@ -237,6 +241,54 @@ public class UdfpsController implements DozeReceiver, Dumpable {
     PowerManagerInternal mPowerManagerInternal = LocalServices.getService(PowerManagerInternal.class);
 
     private boolean mUseMtkGhbmDimming;
+
+    // Recognising animation (MatrixxLab > Lockscreen > fingerprint animation)
+    @NonNull private final AuthController mAuthController;
+    private UdfpsAnimation mUdfpsAnimation;
+    private boolean mKeyguardCallbackRegistered = false;
+
+    private final ConfigurationController.ConfigurationListener mAnimConfigListener =
+            new ConfigurationController.ConfigurationListener() {
+                @Override
+                public void onThemeChanged() {
+                    refreshUdfpsAnimation();
+                }
+
+                @Override
+                public void onUiModeChanged() {
+                    refreshUdfpsAnimation();
+                }
+
+                @Override
+                public void onConfigChanged(Configuration newConfig) {
+                    refreshUdfpsAnimation();
+                }
+            };
+
+    private final KeyguardUpdateMonitorCallback mAnimKeyguardCallback =
+            new KeyguardUpdateMonitorCallback() {
+                @Override
+                public void onBiometricAuthFailed(@NonNull BiometricSourceType type) {
+                    if (type == FINGERPRINT) mFgExecutor.execute(() -> hideUdfpsAnimation());
+                }
+
+                @Override
+                public void onBiometricError(int msgId, String errString,
+                        @NonNull BiometricSourceType type) {
+                    if (type == FINGERPRINT) mFgExecutor.execute(() -> hideUdfpsAnimation());
+                }
+
+                @Override
+                public void onLockedOutStateChanged(@NonNull BiometricSourceType type) {
+                    if (type == FINGERPRINT) mFgExecutor.execute(() -> hideUdfpsAnimation());
+                }
+
+                @Override
+                public void onBiometricAuthenticated(int userId, BiometricSourceType type,
+                        boolean isStrongBiometric) {
+                    mFgExecutor.execute(() -> hideUdfpsAnimation());
+                }
+            };
 
     private boolean mDisableSmartPixels;
     private boolean mSmartPixelsFlag;
@@ -478,6 +530,7 @@ public class UdfpsController implements DozeReceiver, Dumpable {
 
         if (!mOverlayParams.equals(overlayParams)) {
             mOverlayParams = overlayParams;
+            updateUdfpsAnimation();
 
             if (mOverlay != null && mOverlay.getRequestReason() == REASON_AUTH_KEYGUARD) {
                 mOverlay.updateOverlayParams(mOverlayParams);
@@ -742,8 +795,10 @@ public class UdfpsController implements DozeReceiver, Dumpable {
             UserActivityNotifier userActivityNotifier,
             Lazy<WakefulnessLifecycle> wakefulnessLifecycle,
             MSDLPlayer msdlPlayer,
-            Lazy<SceneInteractor> sceneInteractorLazy) {
+            Lazy<SceneInteractor> sceneInteractorLazy,
+            @NonNull AuthController authController) {
         mContext = context;
+        mAuthController = authController;
         mDisableSmartPixels = mContext.getResources().getBoolean(
                 com.android.systemui.res.R.bool.config_disableSmartPixelsOnUDFPS);
         mUseMtkGhbmDimming = mContext.getResources().getBoolean(
@@ -832,6 +887,7 @@ public class UdfpsController implements DozeReceiver, Dumpable {
         if (mWakefulnessLifecycle != null) {
             mWakefulnessLifecycle.addObserver(mWakefulnessLifecycleObserver);
         }
+        mConfigurationController.addCallback(mAnimConfigListener);
     }
 
     private void isSmartPixelsEnabled() {
@@ -899,6 +955,15 @@ public class UdfpsController implements DozeReceiver, Dumpable {
 
         mOverlay = overlay;
         final int requestReason = overlay.getRequestReason();
+        if (mUdfpsAnimation != null) {
+            mUdfpsAnimation.setIsKeyguard(requestReason == REASON_AUTH_KEYGUARD
+                    || mKeyguardStateController.isShowing()
+                    || mStatusBarStateController.isDozing());
+        }
+        if (!mKeyguardCallbackRegistered) {
+            mKeyguardUpdateMonitor.registerCallback(mAnimKeyguardCallback);
+            mKeyguardCallbackRegistered = true;
+        }
         if (requestReason == REASON_AUTH_KEYGUARD
                 && !mKeyguardUpdateMonitor.isFingerprintDetectionRunning()) {
             Log.d(TAG, "Attempting to showUdfpsOverlay when fingerprint detection"
@@ -940,6 +1005,7 @@ public class UdfpsController implements DozeReceiver, Dumpable {
             }
 
             final boolean removed = mOverlay.hide();
+            hideUdfpsAnimation();
             mKeyguardViewManager.hideAlternateBouncer(
                     /* updateScrim */ true,
                     /* clearDismissAction */ false
@@ -949,6 +1015,10 @@ public class UdfpsController implements DozeReceiver, Dumpable {
             Log.v(TAG, "hideUdfpsOverlay | the overlay is already hidden");
         }
 
+        if (mKeyguardCallbackRegistered) {
+            mKeyguardUpdateMonitor.removeCallback(mAnimKeyguardCallback);
+            mKeyguardCallbackRegistered = false;
+        }
         mOverlay = null;
         mOrientationListener.disable();
     }
@@ -1223,6 +1293,7 @@ public class UdfpsController implements DozeReceiver, Dumpable {
                 cb.onFingerDown();
             }
         }
+        showUdfpsAnimation();
     }
 
     private void onFingerUp(long requestId, @NonNull View view) {
@@ -1271,6 +1342,7 @@ public class UdfpsController implements DozeReceiver, Dumpable {
                     cb.onFingerUp();
                 }
             }
+            hideUdfpsAnimation();
         }
         mOnFingerDown = false;
 
@@ -1287,6 +1359,37 @@ public class UdfpsController implements DozeReceiver, Dumpable {
             mPowerManagerInternal.setPowerMode(PowerManagerInternal.MODE_LAUNCH, false);
         }
 
+    }
+
+    /** Recreates the recognising animation for the current sensor and theme. */
+    private void updateUdfpsAnimation() {
+        if (mUdfpsAnimation != null) {
+            mUdfpsAnimation.removeAnimation();
+            mUdfpsAnimation = null;
+        }
+        if (mSensorProps.sensorId < 0 || !com.android.internal.util.matrixx.Utils
+                .isPackageInstalled(mContext, "com.matrixx.udfps.animations")) {
+            return;
+        }
+        mUdfpsAnimation = new UdfpsAnimation(mContext, mWindowManager, mSensorProps,
+                mAuthController);
+        mUdfpsAnimation.updatePosition();
+    }
+
+    private void refreshUdfpsAnimation() {
+        if (mUdfpsAnimation != null) updateUdfpsAnimation();
+    }
+
+    public boolean isAnimationEnabled() {
+        return mUdfpsAnimation != null && mUdfpsAnimation.isAnimationEnabled();
+    }
+
+    private void showUdfpsAnimation() {
+        if (mUdfpsAnimation != null) mUdfpsAnimation.show();
+    }
+
+    private void hideUdfpsAnimation() {
+        if (mUdfpsAnimation != null) mUdfpsAnimation.hide();
     }
 
     /**

@@ -52,7 +52,7 @@ object AlternateBouncerUdfpsViewBinder {
         val bgView = view.bgView
 
         val packageInstalled = Utils.isPackageInstalled(
-            view.context, "com.crdroid.udfps.icons"
+            view.context, "com.matrixx.udfps.icons"
         )
 
         val shouldUseCustomUdfpsIcon: StateFlow<Boolean> = callbackFlow {

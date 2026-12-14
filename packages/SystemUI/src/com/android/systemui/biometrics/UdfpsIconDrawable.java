@@ -43,7 +43,7 @@ import com.android.systemui.res.R;
  */
 public abstract class UdfpsIconDrawable extends Drawable {
 
-    private final String udfpsResourcesPackage = "com.crdroid.udfps.icons";
+    private final String udfpsResourcesPackage = "com.matrixx.udfps.icons";
 
     @NonNull private final Context mContext;
     private Drawable mUdfpsDrawable;

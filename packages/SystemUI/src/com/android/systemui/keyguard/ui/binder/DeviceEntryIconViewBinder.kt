@@ -96,7 +96,7 @@ object DeviceEntryIconViewBinder {
         val disposables = DisposableHandles()
 
         val packageInstalled = Utils.isPackageInstalled(
-            view.context, "com.crdroid.udfps.icons"
+            view.context, "com.matrixx.udfps.icons"
         )
 
         val tunerScope =
