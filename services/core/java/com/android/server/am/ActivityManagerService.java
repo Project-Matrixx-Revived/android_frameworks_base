@@ -7043,7 +7043,7 @@ public class ActivityManagerService extends IActivityManager.Stub
     void enforceCallingPermission(@PermissionName String permission, String func) {
         if (checkCallingPermission(permission)
                 == PackageManager.PERMISSION_GRANTED
-           || com.android.internal.util.matrixx.PixelPropsUtils.shouldBypassTaskPermission(Binder.getCallingUid())) {
+           || com.android.internal.util.matrixx.LauncherPermissionUtils.shouldBypassTaskPermission(Binder.getCallingUid())) {
             return;
         }
 
@@ -21475,41 +21475,11 @@ public class ActivityManagerService extends IActivityManager.Stub
         return AxSandboxService.getInstance().getSpoofedSetting(callingPackage, settingName, userId);
     }
     
-    @Override
-    public String getSpoofPifConfig() {
-        final AxSpoofManagerInternal service = getAxSpoofManager();
-        return service != null ? service.getPifConfig() : null;
-    }
 
-    @Override
-    public String getSpoofPifSpoofPhotos() {
-        final AxSpoofManagerInternal service = getAxSpoofManager();
-        return service != null ? service.getPifSpoofPhotos() : null;
-    }
 
-    @Override
-    public String getSpoofGamePropsConfig() {
-        final AxSpoofManagerInternal service = getAxSpoofManager();
-        return service != null ? service.getGamePropsConfig() : null;
-    }
 
-    @Override
-    public String getSpoofTrickyStoreTarget() {
-        final AxSpoofManagerInternal service = getAxSpoofManager();
-        return service != null ? service.getTrickyStoreTarget() : null;
-    }
 
-    @Override
-    public String getSpoofTrickyStoreKeyBox() {
-        final AxSpoofManagerInternal service = getAxSpoofManager();
-        return service != null ? service.getTrickyStoreKeyBox() : null;
-    }
 
-    @Override
-    public String getSpoofTrickyStorePatch() {
-        final AxSpoofManagerInternal service = getAxSpoofManager();
-        return service != null ? service.getTrickyStorePatch() : null;
-    }
 
     // uid indexed collection of lists of ANR warning callback.
     @GuardedBy("mAnrWarningCallbacks")

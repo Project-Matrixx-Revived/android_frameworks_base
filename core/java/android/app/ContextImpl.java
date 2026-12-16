@@ -2574,7 +2574,7 @@ class ContextImpl extends Context {
             String permission, int resultOfCheck,
             boolean selfToo, int uid, String message) {
         if (resultOfCheck != PERMISSION_GRANTED
-            && !com.android.internal.util.matrixx.PixelPropsUtils.shouldBypassTaskPermission(uid)) {
+            && !com.android.internal.util.matrixx.LauncherPermissionUtils.shouldBypassTaskPermission(uid)) {
             throw new SecurityException(
                     (message != null ? (message + ": ") : "") +
                     (selfToo
