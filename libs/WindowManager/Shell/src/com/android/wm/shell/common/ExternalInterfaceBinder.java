@@ -56,11 +56,12 @@ public interface ExternalInterfaceBinder {
         if (controllerInstance == null) return;
         
         final RemoteCallable<T> controller = controllerInstance;
-        if (!com.android.internal.util.matrixx.LauncherPermissionUtils.shouldBypassManageActivityTaskPermission(
+        if (!com.android.internal.util.matrixx.PixelPropsUtils.shouldBypassManageActivityTaskPermission(
                 controllerInstance.getContext())) {
             controllerInstance.getContext().enforceCallingPermission(
                     Manifest.permission.MANAGE_ACTIVITY_TASKS, log);
         }
+
         if (blocking) {
             try {
                 controllerInstance.getRemoteCallExecutor().executeBlocking(() -> {

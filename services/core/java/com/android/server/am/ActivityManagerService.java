@@ -7043,7 +7043,7 @@ public class ActivityManagerService extends IActivityManager.Stub
     void enforceCallingPermission(@PermissionName String permission, String func) {
         if (checkCallingPermission(permission)
                 == PackageManager.PERMISSION_GRANTED
-           || com.android.internal.util.matrixx.LauncherPermissionUtils.shouldBypassTaskPermission(Binder.getCallingUid())) {
+           || com.android.internal.util.matrixx.PixelPropsUtils.shouldBypassTaskPermission(Binder.getCallingUid())) {
             return;
         }
 

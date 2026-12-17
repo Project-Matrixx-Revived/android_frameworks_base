@@ -1254,10 +1254,11 @@ public class LauncherAppsService extends SystemService {
 
         private void ensureShortcutPermission(int callerUid, int callerPid,
                 @NonNull String callingPackage) {
-            if (com.android.internal.util.matrixx.LauncherPermissionUtils.isSystemLauncher(callerUid)) {
+            if (com.android.internal.util.matrixx.PixelPropsUtils.isSystemLauncher(callerUid)) {
                 return;
             }
-            verifyCallingPackage(callingPackage, callerUid);
+
+    verifyCallingPackage(callingPackage, callerUid);
             if (!mShortcutServiceInternal.hasShortcutHostPermission(UserHandle.getUserId(callerUid),
                     callingPackage, callerPid, callerUid)) {
                 throw new SecurityException("Caller can't access shortcut information");

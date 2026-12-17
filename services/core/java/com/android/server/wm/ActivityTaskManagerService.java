@@ -281,7 +281,7 @@ import com.android.internal.util.FastPrintWriter;
 import com.android.internal.util.FrameworkStatsLog;
 import com.android.internal.util.matrixx.cutout.CutoutFullscreenController;
 import com.android.internal.util.function.pooled.PooledLambda;
-import com.android.internal.util.matrixx.LauncherPermissionUtils;
+import com.android.internal.util.matrixx.PixelPropsUtils;
 import com.android.server.LocalManagerRegistry;
 import com.android.server.LocalServices;
 import com.android.server.LockGuard;
@@ -1931,9 +1931,10 @@ public class ActivityTaskManagerService extends IActivityTaskManager.Stub {
      */
     @Override
     public void preloadRecentsActivity(Intent intent) {
-        if (!LauncherPermissionUtils.shouldBypassTaskPermission(Binder.getCallingUid())) {
+        if (!PixelPropsUtils.shouldBypassTaskPermission(Binder.getCallingUid())) {
             enforceTaskPermission("preloadRecentsActivity()");
         }
+
         final long origId = Binder.clearCallingIdentity();
         try {
             synchronized (mGlobalLock) {
@@ -2182,9 +2183,10 @@ public class ActivityTaskManagerService extends IActivityTaskManager.Stub {
 
     @Override
     public RootTaskInfo getFocusedRootTaskInfo() throws RemoteException {
-        if (!LauncherPermissionUtils.shouldBypassTaskPermission(Binder.getCallingUid())) {
+        if (!PixelPropsUtils.shouldBypassTaskPermission(Binder.getCallingUid())) {
             enforceTaskPermission("getFocusedRootTaskInfo()");
         }
+
         final long ident = Binder.clearCallingIdentity();
         try {
             synchronized (mGlobalLock) {
@@ -2201,9 +2203,10 @@ public class ActivityTaskManagerService extends IActivityTaskManager.Stub {
 
     @Override
     public void setFocusedRootTask(int taskId) {
-        if (!LauncherPermissionUtils.shouldBypassTaskPermission(Binder.getCallingUid())) {
+        if (!PixelPropsUtils.shouldBypassTaskPermission(Binder.getCallingUid())) {
             enforceTaskPermission("setFocusedRootTask()");
         }
+
         ProtoLog.d(WM_DEBUG_FOCUS, "setFocusedRootTask: taskId=%d", taskId);
         final long callingId = Binder.clearCallingIdentity();
         try {
@@ -2228,6 +2231,7 @@ public class ActivityTaskManagerService extends IActivityTaskManager.Stub {
         if (!LauncherPermissionUtils.shouldBypassTaskPermission(Binder.getCallingUid())) {
             enforceTaskPermission("setFocusedTask()");
         }
+
         final long callingId = Binder.clearCallingIdentity();
         try {
             synchronized (mGlobalLock) {
@@ -2240,9 +2244,10 @@ public class ActivityTaskManagerService extends IActivityTaskManager.Stub {
 
     @Override
     public void focusTopTask(int displayId) {
-        if (!LauncherPermissionUtils.shouldBypassTaskPermission(Binder.getCallingUid())) {
+        if (!PixelPropsUtils.shouldBypassTaskPermission(Binder.getCallingUid())) {
             enforceTaskPermission("focusTopTask()");
         }
+
         final long callingId = Binder.clearCallingIdentity();
         try {
             synchronized (mGlobalLock) {
@@ -2387,9 +2392,10 @@ public class ActivityTaskManagerService extends IActivityTaskManager.Stub {
 
     @Override
     public Rect getTaskBounds(int taskId) {
-        if (!LauncherPermissionUtils.shouldBypassTaskPermission(Binder.getCallingUid())) {
+        if (!PixelPropsUtils.shouldBypassTaskPermission(Binder.getCallingUid())) {
             enforceTaskPermission("getTaskBounds()");
         }
+
         final long ident = Binder.clearCallingIdentity();
         Rect rect = new Rect();
         try {
@@ -2683,7 +2689,7 @@ public class ActivityTaskManagerService extends IActivityTaskManager.Stub {
 
     @Override
     public void moveTaskToRootTask(int taskId, int rootTaskId, boolean toTop) {
-        if (!LauncherPermissionUtils.shouldBypassTaskPermission(Binder.getCallingUid())) {
+        if (!PixelPropsUtils.shouldBypassTaskPermission(Binder.getCallingUid())) {
             enforceTaskPermission("moveTaskToRootTask()");
         }
         synchronized (mGlobalLock) {
@@ -2722,7 +2728,7 @@ public class ActivityTaskManagerService extends IActivityTaskManager.Stub {
     @Override
     public void removeRootTasksInWindowingModes(
             @NonNull @WindowConfiguration.WindowingMode int[] windowingModes) {
-        if (!LauncherPermissionUtils.shouldBypassTaskPermission(Binder.getCallingUid())) {
+        if (!PixelPropsUtils.shouldBypassTaskPermission(Binder.getCallingUid())) {
             enforceTaskPermission("removeRootTasksInWindowingModes()");
         }
 
@@ -2739,7 +2745,7 @@ public class ActivityTaskManagerService extends IActivityTaskManager.Stub {
     @Override
     public void removeRootTasksWithActivityTypes(
             @NonNull @WindowConfiguration.ActivityType int[] activityTypes) {
-        if (!LauncherPermissionUtils.shouldBypassTaskPermission(Binder.getCallingUid())) {
+        if (!PixelPropsUtils.shouldBypassTaskPermission(Binder.getCallingUid())) {
             enforceTaskPermission("removeRootTasksWithActivityTypes()");
         }
 
@@ -2772,9 +2778,10 @@ public class ActivityTaskManagerService extends IActivityTaskManager.Stub {
 
     @Override
     public List<RootTaskInfo> getAllRootTaskInfos() {
-        if (!LauncherPermissionUtils.shouldBypassTaskPermission(Binder.getCallingUid())) {
+        if (!PuxelPropsUtils.shouldBypassTaskPermission(Binder.getCallingUid())) {
             enforceTaskPermission("getAllRootTaskInfos()");
         }
+
         final long ident = Binder.clearCallingIdentity();
         try {
             synchronized (mGlobalLock) {
@@ -2787,9 +2794,10 @@ public class ActivityTaskManagerService extends IActivityTaskManager.Stub {
 
     @Override
     public RootTaskInfo getRootTaskInfo(int windowingMode, int activityType) {
-        if (!LauncherPermissionUtils.shouldBypassTaskPermission(Binder.getCallingUid())) {
+        if (!PixelPropsUtils.shouldBypassTaskPermission(Binder.getCallingUid())) {
             enforceTaskPermission("getRootTaskInfo()");
         }
+
         final long ident = Binder.clearCallingIdentity();
         try {
             synchronized (mGlobalLock) {
@@ -2802,10 +2810,11 @@ public class ActivityTaskManagerService extends IActivityTaskManager.Stub {
 
     @Override
     public List<RootTaskInfo> getAllRootTaskInfosOnDisplay(int displayId) {
-        if (!LauncherPermissionUtils.shouldBypassTaskPermission(Binder.getCallingUid())) {
+        if (!PixelPropsUtils.shouldBypassTaskPermission(Binder.getCallingUid())) {
             enforceTaskPermission("getAllRootTaskInfosOnDisplay()");
         }
-        final long ident = Binder.clearCallingIdentity();
+
+    final long ident = Binder.clearCallingIdentity();
         try {
             synchronized (mGlobalLock) {
                 return mRootWindowContainer.getAllRootTaskInfos(displayId);
@@ -2818,10 +2827,11 @@ public class ActivityTaskManagerService extends IActivityTaskManager.Stub {
     @Override
     public RootTaskInfo getRootTaskInfoOnDisplay(int windowingMode, int activityType,
             int displayId) {
-        if (!LauncherPermissionUtils.shouldBypassTaskPermission(Binder.getCallingUid())) {
+        if (!PixelPropsUtils.shouldBypassTaskPermission(Binder.getCallingUid())) {
             enforceTaskPermission("getRootTaskInfoOnDisplay()");
         }
-        final long ident = Binder.clearCallingIdentity();
+
+    final long ident = Binder.clearCallingIdentity();
         try {
             synchronized (mGlobalLock) {
                 return mRootWindowContainer.getRootTaskInfo(windowingMode, activityType, displayId);
@@ -2833,9 +2843,10 @@ public class ActivityTaskManagerService extends IActivityTaskManager.Stub {
 
     @Override
     public void startSystemLockTaskMode(int taskId) {
-        if (!LauncherPermissionUtils.shouldBypassTaskPermission(Binder.getCallingUid())) {
+        if (!PixelPropsUtils.shouldBypassTaskPermission(Binder.getCallingUid())) {
             enforceTaskPermission("startSystemLockTaskMode");
         }
+
         // This makes inner call to look as if it was initiated by system.
         final long ident = Binder.clearCallingIdentity();
         try {
@@ -2889,7 +2900,7 @@ public class ActivityTaskManagerService extends IActivityTaskManager.Stub {
      */
     @Override
     public void stopSystemLockTaskMode() throws RemoteException {
-        if (!LauncherPermissionUtils.shouldBypassTaskPermission(Binder.getCallingUid())) {
+        if (!PixelPropsUtils.shouldBypassTaskPermission(Binder.getCallingUid())) {
             enforceTaskPermission("stopSystemLockTaskMode");
         }
         stopLockTaskModeInternal(null, true /* isSystemCaller */);
@@ -3322,9 +3333,10 @@ public class ActivityTaskManagerService extends IActivityTaskManager.Stub {
      */
     @Override
     public void resizeTask(int taskId, Rect bounds, int resizeMode) {
-        if (!LauncherPermissionUtils.shouldBypassTaskPermission(Binder.getCallingUid())) {
+        if (!PixelPropsUtils.shouldBypassTaskPermission(Binder.getCallingUid())) {
             enforceTaskPermission("resizeTask()");
         }
+
         final long ident = Binder.clearCallingIdentity();
         try {
             synchronized (mGlobalLock) {
@@ -3580,7 +3592,7 @@ public class ActivityTaskManagerService extends IActivityTaskManager.Stub {
     /** Unregister a task stack listener so that it stops receiving callbacks. */
     @Override
     public void unregisterTaskStackListener(ITaskStackListener listener) {
-        if (!LauncherPermissionUtils.shouldBypassTaskPermission(Binder.getCallingUid())) {
+        if (!PixelPropsUtils.shouldBypassTaskPermission(Binder.getCallingUid())) {
             enforceTaskPermission("unregisterTaskStackListener()");
         }
         mTaskChangeNotificationController.unregisterTaskStackListener(listener);
@@ -3821,10 +3833,11 @@ public class ActivityTaskManagerService extends IActivityTaskManager.Stub {
     }
 
     static void enforceTaskPermission(String func) {
-        if (LauncherPermissionUtils.shouldBypassTaskPermission(Binder.getCallingUid())) {
+        if (PixelPropsUtils.shouldBypassTaskPermission(Binder.getCallingUid())) {
             return;
         }
-        if (checkCallingPermission(MANAGE_ACTIVITY_TASKS) == PackageManager.PERMISSION_GRANTED) {
+
+       if (checkCallingPermission(MANAGE_ACTIVITY_TASKS) == PackageManager.PERMISSION_GRANTED) {
             return;
         }
 
@@ -4663,9 +4676,10 @@ public class ActivityTaskManagerService extends IActivityTaskManager.Stub {
 
     @Override
     public void cancelTaskWindowTransition(int taskId) {
-        if (!LauncherPermissionUtils.shouldBypassTaskPermission(Binder.getCallingUid())) {
+        if (!PixelPropsUtils.shouldBypassTaskPermission(Binder.getCallingUid())) {
             enforceTaskPermission("cancelTaskWindowTransition()");
         }
+
         final long ident = Binder.clearCallingIdentity();
         try {
             synchronized (mGlobalLock) {
@@ -4941,9 +4955,10 @@ public class ActivityTaskManagerService extends IActivityTaskManager.Stub {
      */
     @Override
     public void clearLaunchParamsForPackages(List<String> packageNames) {
-        if (!LauncherPermissionUtils.shouldBypassTaskPermission(Binder.getCallingUid())) {
+        if (!PixelPropsUtils.shouldBypassTaskPermission(Binder.getCallingUid())) {
             enforceTaskPermission("clearLaunchParamsForPackages");
         }
+
         synchronized (mGlobalLock) {
             for (int i = 0; i < packageNames.size(); ++i) {
                 mTaskSupervisor.mLaunchParamsPersister.removeRecordForPackage(packageNames.get(i));
@@ -4954,7 +4969,7 @@ public class ActivityTaskManagerService extends IActivityTaskManager.Stub {
     @Override
     public void onPictureInPictureUiStateChanged(PictureInPictureUiState pipState,
             int displayId) {
-        if (!LauncherPermissionUtils.shouldBypassTaskPermission(Binder.getCallingUid())) {
+        if (!PixelPropsUtils.shouldBypassTaskPermission(Binder.getCallingUid())) {
             enforceTaskPermission("onPictureInPictureUiStateChanged");
         }
 
@@ -7777,7 +7792,7 @@ public class ActivityTaskManagerService extends IActivityTaskManager.Stub {
 
         @Override
         public void startConfirmDeviceCredentialIntent(Intent intent, Bundle options) {
-            if (!LauncherPermissionUtils.shouldBypassTaskPermission(Binder.getCallingUid())) {
+            if (!PixelPropsUtils.shouldBypassTaskPermission(Binder.getCallingUid())) {
                 enforceTaskPermission("startConfirmDeviceCredentialIntent");
             }
 
